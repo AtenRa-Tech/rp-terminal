@@ -257,6 +257,11 @@ html[data-theme=neo] .btn.pri.sm{color:#000}html[data-theme=sap] .btn.pri.sm{col
 .dk details.ctx summary{cursor:pointer;font:600 12px var(--ui);color:var(--mu)}.dk details.ctx p{margin:6px 0;font:400 12.5px/1.45 var(--ui);color:var(--tx2,var(--tx))}.dk details.ctx p b{color:var(--mu);font-weight:600}
 .dk .ft{display:flex;gap:6px;align-items:center;padding:10px 14px 12px 16px;border-top:1px solid var(--ln);flex-wrap:wrap}
 .dk .ft .b.pd{border-color:var(--ok);color:var(--ok)}.dk .ft .stl{margin-left:auto;font:500 12px var(--ui);color:var(--mu)}
+.dk .blk{background:rgba(255,90,110,.1);border-bottom:1px solid rgba(255,90,110,.4);padding:8px 14px 8px 16px;font:500 12.5px/1.45 var(--ui);color:#ffc2ca}.dk .blk b{color:#ff9aa7}.dk .blk ul{margin:4px 0 0;padding-left:18px}
+.dk .tg.ab{color:#c9d4ff;border-color:rgba(138,160,255,.45);background:rgba(138,160,255,.08)}
+.dk .pri{font:500 12px/1.4 var(--ui);color:var(--mu);margin:0 0 6px;overflow-wrap:anywhere}.dk .pri a{color:var(--tx)}
+.dk .sg{border-color:color-mix(in srgb,var(--tc) 30%,var(--ln))}
+#desk .qcf details.fc{margin-top:8px}#desk .qcf details.fc>summary{font:600 12.5px var(--ui);color:var(--tx);padding:6px 0}#desk .qcf details.fc .dk{margin-top:6px}
 #desk .divi{display:flex;align-items:center;gap:10px;margin:26px 2px 12px;font:700 12px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mu)}#desk .divi:after{content:"";flex:1;height:1px;background:var(--ln)}
 @media (min-width:900px){.dk .bd{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}.dk .bd>.col{display:flex}.dk .bd>.col>*{order:0!important}.dk .hd{padding:14px 18px 4px 20px}.dk .bd{padding:10px 18px 16px 20px}.dk .ft{padding:10px 18px 12px 20px}.dk .sam{padding-left:20px}.dk h3.ti{font-size:20px}#desk .dh h2{font-size:26px}}
 @media (max-width:420px){#desk{--dtx:14.5px}.dk .sc{font-size:20px}}
@@ -2276,37 +2281,41 @@ function deskSort(a,b){const ta=DESK_TOPIC[a.story.topic]??9,tb=DESK_TOPIC[b.sto
 function deskMeter(t,lim,hook){const V=DeskValidate,n=V.xLen(t),max=Math.max(lim,n),pct=x=>Math.min(100,x/max*100).toFixed(2);const h=hook?V.xLen(V.hookOf(t)):null;
   return`<div class="mtr" aria-hidden="true"><i class="${n>lim||(h!=null&&h>280)?'ov':''}" style="width:${pct(n)}%"></i>${lim>280?`<u style="left:${pct(280)}%" title="280"></u>`:''}${h!=null&&h<n?`<s style="left:${pct(h)}%" title="hook ends"></s>`:''}</div>
   <div class="mtk"><span>${h!=null?`<span class="h">hook ${h}/280</span>`:''}</span><span>${lim>280?'280 ┃ ':''}${n}/${lim}</span></div>`}
-function deskAngle(c,i){const s=c.story,a=s.angles[i]||{},q=!!s.quote?.url,lim=i===0?500:(q?256:280),n=DeskValidate.xLen(a.text||''),id=c.id+'|'+i;
+function deskAngle(c,i,blk){const s=c.story,a=s.angles[i]||{},q=!!s.quote?.url,lim=i===0?500:(q?256:280),n=DeskValidate.xLen(a.text||''),id=c.id+'|'+i;
   return`<div class="an${i===0?' a1':''}" data-dan="${esc(id)}"><div class="al">Angle ${i+1} <b>${esc(deskDash(a.label))}</b>${s.pick===i?'<span class="pk">Desk pick</span>':''}<span class="n${n>lim?' bad':''}" data-dn>${n}/${lim}</span></div>
-  <textarea class="tx" rows="${Math.max(1,(a.text||'').split('\n').length)}" data-dtx="${esc(id)}" data-lim="${lim}" spellcheck="false" aria-label="Angle ${i+1} text">${esc(a.text||'')}</textarea>
+  <textarea class="tx" rows="${Math.max(1,(a.text||'').split('\n').length)}" data-dtx="${esc(id)}" data-lim="${lim}" spellcheck="false"${blk?' readonly':''} aria-label="Angle ${i+1} text">${esc(a.text||'')}</textarea>
   ${i===0?`<div data-dm>${deskMeter(a.text||'',500,true)}</div>`:''}<div class="le" data-dle></div>
-  <div class="ab"><button class="b cp" data-dcp="${esc(id)}">Copy</button>${i===0?deskXBtn(c,id):''}<button class="b" data-drs="${esc(id)}" hidden>Reset</button></div></div>`}
+  ${blk?'':`<div class="ab"><button class="b cp" data-dcp="${esc(id)}">Copy</button>${i===0?deskXBtn(c,id):''}<button class="b" data-drs="${esc(id)}" hidden>Reset</button></div>`}</div>`}
 function deskXBtn(c,id){return c.sample?`<span class="b x" aria-disabled="true" title="Sample card: not for posting as is">Open in X</span>`:`<button class="b x" data-dx="${esc(id)}">Open in X</button>`}
 function deskCard(c,blocked){const s=c.story,V=DeskValidate,st=deskStatus(c),F=V.flagsOf(s),sc=s.score||{},v=s.visual||{},rep=c.rep||[];
   const parts=['fit','fresh','edge','proof','pull'].filter(k=>k in sc).map(k=>`${k} ${sc[k]}`).join(' · ');
   const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return'—'}};
+  const row=x=>`<span class="s ${x.st}" aria-label="${x.st}">${x.st==='ok'?'✓':x.st==='warn'?'!':'✕'}</span><div><b>${esc(x.label)}</b>${x.note?`<br><span class="v">${esc(x.note)}</span>`:''}</div>`,sigRows=(c.res.signature||[]).map(row).join(''),arm=c.res.arm||V.abArm(s),pu=s.primary_source_url;
   const qcRows=(c.res.checks||[]).map(x=>`<span class="s ${x.st}" aria-label="${x.st}">${x.st==='ok'?'✓':x.st==='warn'?'!':'✕'}</span><div><b>${esc(x.label)}</b>${x.meta?` <span class="v">· ${esc(x.meta)}</span>`:''}<br><span class="v">${esc(x.note)}</span></div>`).join('');
-  const reply=`<div class="an" data-dan="${esc(c.id)}|r"><div class="al">Reply <b>${s.reply_target?.by?'under '+esc(s.reply_target.by):s.quote?.by?'under '+esc(s.quote.by):''}</b><span class="n" data-dn>${V.xLen(s.reply||'')}/180</span></div>
-    <textarea class="tx" rows="2" data-dtx="${esc(c.id)}|r" data-lim="180" spellcheck="false" aria-label="Reply text">${esc(s.reply||'')}</textarea><div class="le" data-dle></div>
-    <div class="ab"><button class="b cp" data-dcp="${esc(c.id)}|r">Copy</button>${s.reply_target?.url?`<a class="b" href="${esc(s.reply_target.url)}" target="_blank" rel="noopener">Open post</a>`:''}<button class="b" data-drs="${esc(c.id)}|r" hidden>Reset</button></div></div>`;
+  const reply=`<div class="an" data-dan="${esc(c.id)}|r"><div class="al">First reply <b>${arm==='post'?'under the post':'source link'}</b><span class="n" data-dn>${V.xLen(s.reply||'')}/180</span></div>
+    <textarea class="tx" rows="2" data-dtx="${esc(c.id)}|r" data-lim="180" spellcheck="false"${blocked?' readonly':''} aria-label="First reply text">${esc(s.reply||'')}</textarea><div class="le" data-dle></div>
+    ${blocked?'':`<div class="ab"><button class="b cp" data-dcp="${esc(c.id)}|r">Copy</button><button class="b" data-drs="${esc(c.id)}|r" hidden>Reset</button></div>`}</div>
+    ${s.reply_target?.url?`<div class="qt">Reply lane: also worth a reply under <a href="${esc(s.reply_target.url)}" target="_blank" rel="noopener">${esc(s.reply_target.by||'—')}</a></div>`:''}`;
   const img=v.img?`<div class="imw"><div class="img"><img src="${esc(v.img_sm||v.img)}" srcset="${v.img_sm?esc(v.img_sm)+' 390w, ':''}${esc(v.img)} 1080w" sizes="(min-width:900px) 340px, 92vw" alt="${esc(deskDash(v.desc))}" loading="lazy" width="1080" height="1350"></div><div class="ab"><a class="b" href="${esc(v.img)}" download="${esc(v.download||'rptime-chart.png')}">Download 1080×1350</a><span class="imd">${esc(deskDash(v.kind))}</span></div></div>`:`<div class="img none">No chart image: —</div>`;
   const tm=s.timing||{},ea=s.early;
   return`<article class="dk${st!=='new'?' done':''}" data-topic="${esc(s.topic||'')}" data-dkey="${esc(s.key||'')}" data-st="${st}">
   ${c.sample?`<div class="sam">Sample · 29 Nov data · not for posting as is</div>`:''}
-  <div class="hd"><div class="tags"><span class="tg tp">${esc(deskDash(s.topic))}</span>${deskLanes(s).map(([k,l])=>`<span class="tg ${k}">${esc(l)}</span>`).join('')}
+  ${blocked?`<div class="blk"><b>Blocked by QC · not in the feed</b><ul>${c.res.errors.map(e=>`<li><b>${esc(e.field)}</b>: ${esc(e.msg)}</li>`).join('')}</ul></div>`:''}
+  <div class="hd"><div class="tags"><span class="tg tp">${esc(deskDash(s.topic))}</span>${deskLanes(s).map(([k,l])=>`<span class="tg ${k}">${esc(l)}</span>`).join('')}<span class="tg ab" title="Two-week A/B test (supervisor, 30 Nov): source link in the first reply, or in the post when ab_link_in_post is set">A/B: link in ${arm==='post'?'post':'reply'}</span>
     ${blocked?'':`<span class="tg rp${rep.length?' bad':''}" title="Same event key, a shared source link or title overlap with any card or posted mark from the last 72 hours">${rep.length?'72h repeat: '+esc(rep[0].key||'—'):'72h check clear'}</span>`}
     ${st!=='new'?`<span class="tg ps">${st==='posted'?'Posted':'Skipped'}</span>`:''}
     <span class="sc" title="Score out of 10; the gate is 7">${esc(deskDash(sc.total))}<small>/10</small></span></div>
     <h3 class="ti">${esc(deskDash(s.title))}</h3><div class="why">${esc(deskDash(sc.why))}${parts?` <span class="pt">${esc(parts)}</span>`:''} · ${esc(deskUTC(c.refill.run_at))}</div></div>
   <div class="bd"><div class="col">
     ${s.quote?.url?`<div class="qt">Quote post of <a href="${esc(s.quote.url)}" target="_blank" rel="noopener">${esc(s.quote.by||'—')}</a>: “${esc(deskDash(s.quote.text))}”</div>`:''}
-    ${deskAngle(c,0)}${deskAngle(c,1)}${deskAngle(c,2)}${reply}
+    ${deskAngle(c,0,blocked)}${deskAngle(c,1,blocked)}${deskAngle(c,2,blocked)}${reply}
     <details class="ctx"><summary>Context and timing</summary><p>${esc(deskDash(s.context))}</p>${tm.verdict?`<p><b>Timing:</b> ${esc(tm.verdict)}</p>`:''}${tm.first_big?`<p><b>First big account:</b> ${esc(tm.first_big)}</p>`:''}${ea?`<p><b>Early signal:</b> ${esc(deskDash(ea.setup))} ${esc(ea.baseline||'')}</p>`:''}${s.pick_reason?`<p><b>Why the pick:</b> ${esc(s.pick_reason)}</p>`:''}</details>
   </div><div class="col">${img}
     ${F.check.length?`<div class="bx fr"><h5>Check before posting · ${F.check.length}</h5><ul class="fx">${F.check.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}
+    <div class="bx sg"><h5>Signature</h5><div class="qc">${sigRows||'<span class="v">—</span>'}</div></div>
     <div class="bx"><h5>QC</h5><div class="qc">${qcRows||'<span class="v">—</span>'}</div></div>
     ${F.notes.length?`<div class="bx fg"><h5>Notes</h5><ul class="fx">${F.notes.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}
-    <div class="bx"><h5>Sources · ${(s.sources||[]).length}</h5><ol class="src">${(s.sources||[]).map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(deskDash(x.title))}</a><em>${esc(host(x.url))}</em></li>`).join('')||'<li>—</li>'}</ol></div>
+    <div class="bx"><h5>Sources · ${(s.sources||[]).length}</h5><div class="pri">Primary link (${arm==='post'?'in the post':'first reply'}): ${pu?`<a href="${esc(pu)}" target="_blank" rel="noopener">${esc(pu)}</a>`:'—'}</div><ol class="src">${(s.sources||[]).map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(deskDash(x.title))}</a><em>${esc(host(x.url))}</em></li>`).join('')||'<li>—</li>'}</ol></div>
   </div></div>
   ${blocked?'':`<div class="ft">${st==='new'?`<button class="b pd" data-dmk="posted">Mark posted</button><button class="b" data-dmk="skipped">Skip</button>`:`<button class="b" data-dmk="undo">Undo</button>`}<span class="stl">${st==='posted'?'Posted angle '+((deskLS().m[s.key]?.a??0)+1):''}</span></div>`}
   </article>`}
@@ -2323,8 +2332,8 @@ function renderDesk(){const box=$('#desk');if(!box)return;if(!DESK.loaded){box.i
   ${rf.summary?`<p class="smry">${esc(rf.summary)}</p>`:''}
   <div class="fl" role="tablist" aria-label="Card type">${DESK_TYPES.map(([k,l])=>`<button role="tab" data-dt="${k}" class="${f.type===k?'on':''}" aria-selected="${f.type===k}">${l}<em>${cnt(k)}</em></button>`).join('')}</div>
   <div class="fl st" role="tablist" aria-label="Status">${DESK_ST.map(([k,l])=>`<button role="tab" data-ds="${k}" class="${f.st===k?'on':''}" aria-selected="${f.st===k}">${l}<em>${scnt(k)}</em></button>`).join('')}</div>
-  ${DESK.failed.length?`<details class="qcf" id="deskQcf"><summary>QC failed · ${DESK.failed.length} card${DESK.failed.length>1?'s':''} blocked from the feed</summary>${DESK.failed.map(c=>`<div class="qi" data-qcf="${esc(c.story.key||c.sid)}"><h4>${esc(deskDash(c.story.title))}</h4><div class="mu" style="font-size:12px">${esc(deskDash(c.story.topic))} · ${esc(deskDash(c.story.score?.total))}/10 · ${esc(deskDash(c.story.key))}</div><ul>${c.res.errors.map(e=>`<li><b>${esc(e.field)}</b>: ${esc(e.msg)}</li>`).join('')}</ul><details><summary>Show the post text (blocked, read only)</summary>${(c.story.angles||[]).map((a,i)=>`<pre>Angle ${i+1}: ${esc(a.text||'—')}</pre>`).join('')}<pre>Reply: ${esc(c.story.reply||'—')}</pre></details></div>`).join('')}</details>`:''}
-  <div class="feed" id="deskFeed">${list.length?list.map(c=>deskCard(c)).join(''):`<div class="emp">${DESK.err?'—':'No cards here. '+(f.st==='new'?'Everything in this filter is posted or skipped.':'Try another filter.')}</div>`}</div>
+  ${DESK.failed.length?`<details class="qcf" id="deskQcf"${DESK.cards.length?'':' open'}><summary>QC failed · ${DESK.failed.length} card${DESK.failed.length>1?'s':''} blocked from the feed</summary>${DESK.failed.map(c=>`<div class="qi" data-qcf="${esc(c.story.key||c.sid)}"><h4>${esc(deskDash(c.story.title))}</h4><div class="mu" style="font-size:12px">${esc(deskDash(c.story.topic))} · ${esc(deskDash(c.story.score?.total))}/10 · ${esc(deskDash(c.story.key))}</div><ul>${c.res.errors.map(e=>`<li><b>${esc(e.field)}</b>: ${esc(e.msg)}</li>`).join('')}</ul><details class="fc"><summary>Show the full card (blocked, read only)</summary>${deskCard(c,true)}</details></div>`).join('')}</details>`:''}
+  <div class="feed" id="deskFeed">${list.length?list.map(c=>deskCard(c)).join(''):`<div class="emp">${DESK.err?'—':!DESK.cards.length&&DESK.failed.length?`No card passes QC yet: all ${DESK.failed.length} are blocked. Open each one under "QC failed" to read the full card and its reasons.`:'No cards here. '+(f.st==='new'?'Everything in this filter is posted or skipped.':'Try another filter.')}</div>`}</div>
   <div class="divi">Chart studio</div>`;
   box.querySelectorAll('textarea.tx').forEach(deskLint)}
 function deskFind(id){const [cid,i]=String(id).split('|');const c=DESK.cards.find(x=>x.id===cid);if(!c)return{};const orig=i==='r'?c.story.reply:c.story.angles?.[+i]?.text;return{c,i,orig}}

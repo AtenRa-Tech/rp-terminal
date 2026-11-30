@@ -39,6 +39,17 @@ function lintPost(text,W,opt){const C=rules(W),t=String(text||''),out=[];
   C.never.forEach(r=>{if(r.re.test(t))out.push('voice: '+r.label)});
   return[...new Set(out)]}
 const str=v=>typeof v==='string'&&v.trim().length>0;
+const cut=(t,n)=>[...String(t||'')].slice(0,n).join('');
+const abArm=s=>s&&s.ab_link_in_post===true?'post':'reply';
+// Source names a post can use: source_name / source_names on the card, else each source's title lead (first word and full lead before ':' or '('),
+// its x.com handle and its site name. Generic words (bitcoin, crypto, news...) and our own RP Terminal / @RPTIME don't count.
+const GENERIC=new Set(['bitcoin','btc','ethereum','eth','crypto','link','news','the','api','home','www','app','app2','ir','etfs','data','rp','rpt','rptime','atenra','atenra-tech','github','markets','michael','exchange','public','press','daily','official','us','new','x','on']);
+function sourceNames(s){const out=new Set(),add=n=>{n=String(n||'').trim();if(n.length>=3&&!GENERIC.has(n.toLowerCase())&&!/^rp\b|rp terminal/i.test(n))out.add(n)};
+  [].concat(s.source_name||[],s.source_names||[]).forEach(add);if(s.source_name||s.source_names)return[...out];
+  (s.sources||[]).forEach(x=>{const lead=String(x&&x.title||'').split(/[:(]/)[0].replace(/\s+on X$/i,'').trim(),w=lead.split(/\s+/);add(w[0]);if(lead.length<=40)add(lead);
+    try{const u=new URL(x.url),h=u.hostname.replace(/^(www|api|app2?|ir|etfs|home|news)\./,'');if(/(^|\.)x\.com$|twitter\.com$/.test(u.hostname)){const hd=u.pathname.split('/')[1];if(hd&&!/^rptime$/i.test(hd))add(hd)}else{const pr=h.split('.');add(pr.length>2?pr[pr.length-3]:pr[0]);add(pr[0])}}catch(e){}});
+  return[...out]}
+function namesSource(text,s){const t=String(text||'').toLowerCase();return sourceNames(s).some(n=>{const q=n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return new RegExp('(^|[^a-z0-9])@?'+q+'([^a-z0-9]|$)').test(t)})}
 // Supervisor ruling 30 Nov: "BREAKING:" only as the very first word of angle 1, only on a first-hand card (first_hand: true,
 // taken straight from the primary source within minutes) that names its primary_source_url, never on a recap card.
 const isRecap=s=>s.recap===true||/\b(recap|roundup|round-up|week in review|weekly wrap)\b/i.test(String(s.title||'')+' '+String(s.lane||''));
@@ -68,7 +79,16 @@ function validateCard(s,W){const err=[],add=(f,m)=>err.push({field:f,msg:m});s=s
     lintPost(t,W,{breakingOk:i===0&&bOk}).forEach(m=>add(f,m))});
   if(/\bBREAKING\b/.test(A[0]&&A[0].text||'')&&!bOk)add('angle1',isRecap(s)?'BREAKING on a recap card':'BREAKING needs first_hand: true and a primary_source_url');
   if(!A.some(a=>a&&hasFigure(a.text)))add('angles','no hard number in any angle');
-  if(!primaryUrl(s))add('sources','no primary source link');
+  else if(A[0]&&str(A[0].text)&&!hasFigure(cut(A[0].text,LIM.hook)))add('angle1','no hard number in the first 280 characters');
+  // Source rule (supervisor, 30 Nov): the post names the source in words; primary_source_url goes in the reply (the first reply under the post).
+  // A/B test for two weeks: ab_link_in_post: true puts the link in angle 1 instead.
+  const arm=abArm(s),pu=String(s.primary_source_url||'');
+  if(!/^https:\/\/\S+$/.test(pu))add('sources','no primary_source_url');
+  if(A[0]&&str(A[0].text)&&!namesSource(A[0].text,s))add('angle1','does not name the source in words');
+  A.forEach((a,i)=>{const t=a&&a.text||'';if(!/https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(com|org|io|gov|co|net|uk|xyz)\/\S/i.test(t))return;
+    if(arm==='post'&&i===0)return;add('angle'+(i+1),arm==='post'?'link in angle '+(i+1)+' (the A/B link-in-post arm allows it in angle 1 only)':'link in the post (the source link goes in the first reply)')});
+  if(/^https:\/\//.test(pu)){if(arm==='post'){if(!String(A[0]&&A[0].text||'').includes(pu)&&!String(s.reply||'').includes(pu))add('sources','link-in-post arm: primary_source_url is not in angle 1')}
+    else if(!String(s.reply||'').includes(pu))add('reply','primary_source_url is not in the reply')}
   const v=s.visual||{};if(!str(v.img))add('image','no chart image attached');
   if(!str(s.reply))add('reply','missing reply');else{const n=xLen(s.reply);if(n>LIM.reply)add('reply',n+' characters, over '+LIM.reply);lintPost(s.reply,W).forEach(m=>add('reply',m))}
   const src=Array.isArray(s.sources)?s.sources:[];if(!src.length)add('sources','no source');
@@ -76,7 +96,7 @@ function validateCard(s,W){const err=[],add=(f,m)=>err.push({field:f,msg:m});s=s
   if(q&&!/^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/[0-9]+$/.test(s.quote.url))add('quote','quote link is not an x.com status link');
   const qc=s.qc;if(!qc||typeof qc!=='object')add('qc','missing QC record');
   else{['numbers','narrative','sources'].forEach(k=>{if(!str(qc[k]))add('qc','missing QC field: '+k)});if(!Array.isArray(qc.flags))add('qc','missing QC field: flags')}
-  return{ok:!err.length,errors:err,checks:checks(s,err)}}
+  return{ok:!err.length,errors:err,checks:checks(s,err),signature:signature(s,err),arm:abArm(s)}}
 // QC checklist shown on the card. ok / warn / fail per line; voice is the automatic voice lint above.
 function checks(s,err){const qc=s.qc||{},n=(s.sources||[]).filter(x=>x&&/^https:\/\//.test(x.url||'')).length;
   const has=f=>err.some(e=>e.field===f||e.msg.includes(f));
@@ -86,6 +106,15 @@ function checks(s,err){const qc=s.qc||{},n=(s.sources||[]).filter(x=>x&&/^https:
     {k:'narrative',label:'Narrative',st:str(qc.narrative)?'ok':'fail',note:str(qc.narrative)?qc.narrative:'—'},
     {k:'sources',label:'Sources',st:str(qc.sources)&&n?'ok':'fail',note:str(qc.sources)?qc.sources:'—'},
     {k:'voice',label:'Voice',st:voiceErr.length?'fail':'ok',note:voiceErr.length?voiceErr.map(e=>e.field+': '+e.msg).join('; '):'No dashes, hashtags, emojis, BREAKING, India/INR, targets, buy/sell or never-used phrases'}]}
+// Signature checklist, labels from CNG's "@RPTIME growth and signature style" (30 Nov): shown on every card.
+function signature(s,err){const A=s.angles||[],a1=String(A[0]&&A[0].text||''),arm=abArm(s),pu=String(s.primary_source_url||''),has=re=>err.some(e=>re.test(e.field+': '+e.msg));
+  const tags=(a1.match(/(^|\s)\$[A-Za-z]{2,10}\b/g)||[]).map(x=>x.trim().toUpperCase()),nt=new Set(tags).size;
+  return[
+   {k:'number',label:'1. One hard number, first line where possible',st:hasFigure(cut(a1,LIM.hook))?'ok':'fail'},
+   {k:'source',label:arm==='post'?'2. Primary source named; link in the post (A/B arm)':'2. Primary source named; link in the first reply',st:has(/source in words|primary_source_url|link in/)?'fail':'ok',note:pu||'—'},
+   {k:'chart',label:'3. Chart on the locked @RPTIME template, 1080x1350',st:s.visual&&s.visual.img?'ok':'fail'},
+   {k:'tag',label:'4. One cashtag; no hashtags, emojis, flags or dashes',st:has(/hashtag|emoji|dash/)?'fail':nt===1?'ok':'warn',note:nt===1?tags[0]:nt?nt+' cashtags in angle 1: '+[...new Set(tags)].join(' '):'No cashtag in angle 1'},
+   {k:'breaking',label:'5. BREAKING: only first-hand, first word, never a recap',st:has(/BREAKING/)?'fail':'ok',note:/^BREAKING:/.test(a1)?'Used (first-hand card)':'Not used'}]}
 // Flags: "check before posting" (red) and notes (grey). Falls back to the CHECK BEFORE POSTING / NOTE prefixes in qc.flags.
 function flagsOf(s){const qc=s&&s.qc||{};if(Array.isArray(qc.flags_check)||Array.isArray(qc.flags_notes))return{check:qc.flags_check||[],notes:qc.flags_notes||[]};
   const check=[],notes=[];(qc.flags||[]).forEach(f=>{const t=String(f);if(/^NOTE:\s*/i.test(t))notes.push(t.replace(/^NOTE:\s*/i,''));else check.push(t.replace(/^CHECK BEFORE POSTING:\s*/i,''))});return{check,notes}}
@@ -99,4 +128,4 @@ function repeatCheck(card,others,now){const H=72*3600e3,out=[];
     else if((s.sources||[]).some(x=>(os.sources||[]).some(y=>y.url&&y.url===x.url)))out.push({key:os.key,why:'shares a source link'});
     else if(os.topic===s.topic&&overlap(os.title,s.title)>=0.5)out.push({key:os.key,why:'title overlap'})});
   return out}
-return{LIM,KEY_RE,xLen,hookOf,lintPost,validateCard,flagsOf,repeatCheck,overlap,hasFigure,primaryUrl,breakingAllowed,isRecap}});
+return{LIM,KEY_RE,xLen,hookOf,lintPost,validateCard,flagsOf,repeatCheck,overlap,hasFigure,primaryUrl,breakingAllowed,isRecap,abArm,sourceNames,namesSource,signature}});
