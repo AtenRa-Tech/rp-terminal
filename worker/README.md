@@ -25,7 +25,24 @@ The code is plain JavaScript with no npm dependencies. `tests/tworker.js` tests 
 
 Limits that are not written into `_runs.json` live in `src/limits.js`. `tests/tworker.js` fails if they drift from `data_age.py` or `refresh_slot.py`, and it checks the JavaScript stale check and batch rule against the Python versions on the same inputs.
 
-Secrets come from the environment only (`GH_TOKEN`, `HEARTBEAT_URL`). They are never logged, never put in the heartbeat body, and the token is only sent to `api.github.com`. The Worker has no public URL (`workers_dev = false`, and its HTTP handler returns 404), so nobody can trigger it from outside.
+Secrets come from the environment only (`GH_TOKEN`, `HEARTBEAT_URL`, and `X_BEARER_TOKEN` for the fast lane). They are never logged, never put in the heartbeat body, and the token is only sent to `api.github.com`. The Worker has no public URL (`workers_dev = false`, and its HTTP handler returns 404), so nobody can trigger it from outside.
+
+## RP Wire fast lane (supervisor ruling 30 Nov, `src/wire.js`, tested by `tests/twire.js`)
+
+The same Worker runs two X API v2 recent searches. Output goes to KV only (namespace RPT_WIRE, binding `WIRE`); nothing feeds the app or the desk yet.
+
+| Cron (UTC) | Query | Requests a day |
+|---|---|---|
+| `*/5 * * * *` | accounts: `from:` swiftcommunity, chainlink, Strategy, saylor, The_DTCC (no retweets) | 288 |
+| `1,16,31,46 * * * *` | keywords: Saylor, Strategy, Fed and issuer words incl. ARK/ARKB, AND bitcoin/BTC/ETF/crypto, verified authors, the five accounts excluded | 96 |
+
+- Both queries are well under X's 512-character recent-search limit for self-serve access (`tests/twire.js` checks the lengths).
+- **since_id:** each query keeps the newest post id it has seen in KV (`wire:state`) and sends it as `since_id`. On the first run there is no backfill: it sends `start_time` = now minus the query's interval, with `max_results=10`. If X refuses an old `since_id` (HTTP 400), the query drops it and starts again from `start_time`.
+- **Hard caps per UTC day:** 300 billed posts (the sum of `meta.result_count`, because X bills per post returned) and 384 requests (288 + 96, and each query's own share). The cap is checked *before* each request, so it is never passed. At whichever cap comes first, the lane stops for the rest of the UTC day and writes `wire_halt` in KV (`{day, at, query, reason, posts, requests}`). It then pings `HEARTBEAT_URL/fail` with the reason, and the hourly :07 tick keeps reporting "RP Wire fast lane halted today" as a problem until 00:00 UTC. Counters reset at 00:00 UTC.
+- **Dedupe:** each post is written once to `wire:post:<id>` (7-day TTL). The last 500 ids are kept in the state, so a repeated post is never written twice and there is no KV read per post. No user expansions are requested, because users would be billed separately.
+- **Back-off:** there are no retries inside a tick. On a 429 the query waits until `x-rate-limit-reset`. On a 5xx or network error it waits the interval, doubling each time up to 60 minutes. On a 400, 401 or 403 it waits 60 minutes, and a 401 or 403 also pings `/fail`.
+- **Secret:** `X_BEARER_TOKEN`. It is only sent to `api.x.com`, and it is never logged or stored. Without it, or without the `WIRE` binding, each wire cron logs one line and does nothing (no fetch, no KV write).
+- **Enable (RP with the supervisor, never in the room):** `npx wrangler secret put X_BEARER_TOKEN`, then `npx wrangler deploy`. Each cron prints one JSON line (`wire`, `status`, `billed`, `stored`, `posts_today`, `requests_today`, `skip`/`halted`) with no secrets.
 
 ## Setup (RP, about 15 minutes; never paste keys in the room)
 
