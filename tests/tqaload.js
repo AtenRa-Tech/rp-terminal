@@ -17,6 +17,7 @@ const isFile=f=>{try{return fs.statSync(path.join(ROOT,f)).isFile()}catch(e){ret
 const browserQa=fs.readdirSync(QA).filter(f=>/\.js$/.test(f)&&!/^_/.test(f)).filter(f=>/require\('(playwright-core|puppeteer-core)'\)/.test(rd('qa/'+f)));
 for(const f of browserQa){const s=rd('qa/'+f);ok(/require\('\.\/_load\.js'\)/.test(s)&&/QL\.open\(/.test(s)&&!/\.goto\(/.test(s),`qa/${f}: loads the page only through qa/_load.js (QL.open, no direct goto)`)}
 ok(browserQa.length>=14,'found the browser gates ('+browserQa.length+')',browserQa.join(','));
+ok(/typeof SIG!=='undefined'/.test(rd('qa/card-presence.js'))&&/waitForFunction/.test(rd('qa/card-presence.js'))&&/page console errors/.test(rd('qa/card-presence.js')),'card-presence: waits for typeof SIG!==\'undefined\' (waitForFunction, retry once) and prints page console errors on a real absence, no ReferenceError crash');
 {const s=rd('tests/tscroll.js');ok(/require\('\.\.\/qa\/_load\.js'\)/.test(s)&&/QL\.open\(/.test(s)&&!/\.goto\(/.test(s),'tests/tscroll.js (frozen gate) loads through qa/_load.js')}
 const LD=rd('qa/_load.js');
 ok(/waitUntil:'domcontentloaded'/.test(LD)&&!/waitUntil:'load'/.test(LD)&&!IDLE.test(LD),'loader: goto waits for domcontentloaded only');
@@ -50,7 +51,7 @@ ok(t1&&t2,'an unknown mode still throws (checkMode, QA_NET)')}
  const b=k&&R.answer('https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000&endTime='+(k[0][0]-1),'GET',now);ok(b&&JSON.parse(b.body).at(-1)[0]===k[0][0]-DAY,'replay: the next history page (endTime from the first page) replays contiguously')}
 // ---------- behaviour
 const free=()=>new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p))})});
-const env0=()=>{const e={...process.env};for(const k of ['FREEZE_T0','FREEZE_RECORD','DATA','NODE_OPTIONS','QA_NET','QA_READY_MS','QA_GATE_TIMEOUT'])delete e[k];e.NODE_PATH=e.NODE_PATH||path.join(__dirname,'node_modules');return e};
+const env0=()=>{const e={...process.env};for(const k of ['FREEZE_T0','FREEZE_RECORD','DATA','NODE_OPTIONS','QA_NET','QA_READY_MS','QA_SIG_MS','QA_GATE_TIMEOUT'])delete e[k];e.NODE_PATH=e.NODE_PATH||path.join(__dirname,'node_modules');return e};
 const run=(args,env,ms=600000)=>new Promise(r=>{const t0=Date.now();const c=spawn(process.execPath,args,{cwd:ROOT,env:{...env0(),...env}});let out='';c.stdout.on('data',d=>out+=d);c.stderr.on('data',d=>out+=d);
  const k=setTimeout(()=>{out+='\n[tqaload] killed after '+ms+'ms';c.kill('SIGKILL')},ms);c.on('close',code=>{clearTimeout(k);r({code,out,s:((Date.now()-t0)/1000).toFixed(1)})})});
 async function serve(dir){const port=await free();const p=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1'],{cwd:dir,stdio:'ignore'});
@@ -83,6 +84,10 @@ async function serve(dir){const port=await free();const p=spawn('python3',['-m',
   // (b) never-ready page: a real gate retries once, then fails as a timeout (non-zero, "timed out"), never "0 failures"
   {const r=await run(['qa/card-presence.js',`http://127.0.0.1:${T.port}/never.html`],{QA_READY_MS:'5000',QA_NET:'block'},120000);
    ok(r.code!==0&&/timed out/.test(r.out)&&/attempt 1 failed[^\n]*retrying once/.test(r.out)&&/attempt 2 failed/.test(r.out)&&!/0 failures/.test(r.out),`(b) never-ready page: card-presence exits ${r.code} after one retry with "timed out" (${r.s}s)`,r.out.slice(-600))}
+  // 7 Dec (run 47765175528): a ready page that never defines SIG must fail cleanly (exit 1) and print page console errors, not crash with ReferenceError
+  fs.writeFileSync(path.join(tmp,'nosig.html'),'<!doctype html><html data-ready="1"><body>ready but no SIG<script>console.error("boot failed: fixture")</script></body></html>');
+  {const r=await run(['qa/card-presence.js',`http://127.0.0.1:${T.port}/nosig.html`],{QA_READY_MS:'5000',QA_SIG_MS:'2000',QA_NET:'block'},120000);
+   ok(r.code===1&&/SIG is not defined on the page/.test(r.out)&&/retrying once/.test(r.out)&&/boot failed: fixture/.test(r.out)&&/page console errors/.test(r.out)&&!/page\.evaluate: ReferenceError: SIG is not defined/.test(r.out)&&r.code!==2,`(b) ready page with no SIG: card-presence exits 1, prints page console errors, no evaluate ReferenceError crash (${r.s}s)`,r.out.slice(-800))}
   {const r=await run(['-e',`require(${JSON.stringify(path.join(QA,'_load.js'))});setInterval(()=>{},1000)`],{QA_GATE_TIMEOUT:'2'},30000);
    ok(r.code===124&&/timed out/.test(r.out),'(b) a gate that never finishes: watchdog exits 124 with "timed out"',r.code+' '+r.out.slice(-300))}
   // (a) every outside feed hangs: a proxy that accepts and never answers. Sanity: on QA_NET=live the page's feeds DO go to it.

@@ -28,6 +28,7 @@ ok(re.search(r'code=\$\(bash \.github/scripts/tested_sha\.sh\).*\n.*snapshot\.sh
 cd = "\n".join(s.get("run", "") for s in W("ci.yml")["jobs"]["deploy"]["steps"])
 ok('if [ "$DATA_REDEPLOY" = true ]; then code=$(bash .github/scripts/tested_sha.sh)' in cd, "ci.yml data-only redeploy: code = tested_sha.sh (suites skipped -> never github.sha)")
 ok("refs/tags/pages-tested" in TS and "last_good.sh" in TS and TS.index("refs/tags/pages-tested") < TS.index("last_good.sh"), "tested_sha.sh: pages-tested tag first, last_good.sh only when the tag is missing")
+ok("publishing live code" in SNAP and "pages-tested tag move" in SNAP, "snapshot.sh: when live code is a descendant of the requested sha, publish live code rather than refuse")
 ok(re.search(r'git archive "\$code" -- index\.html', SNAP) and re.search(r'git archive "\$data" -- data \|', SNAP) and "cp -r index.html" not in SNAP, "snapshot.sh: code files only from git archive of <code_sha>, data/ only from main")
 # ---- (c) 16 Oct: live derivs.json unreadable -> HOLD (no skip path)
 ok("overlap-with-live check skipped" not in SNAP and "for i in 1 2 3" in SNAP and "Publish HELD" in SNAP and re.search(r'if \[ -z "\$got" \]; then rm -rf "\$dir";[^\n]*exit 1', SNAP), "snapshot.sh: unreadable live derivs -> 3 tries with backoff, then HOLD (site removed, exit 1); no skip-with-warning path")
@@ -87,5 +88,21 @@ json.dump(json.load(open(f"{ROOT}/data/_runs.json")), open(f"{live}/data/_runs.j
 before = open(f"{live}/build.json").read(); json.dump({"updated": "2026-10-15T12:00:00Z"}, open(f"{wk}/data/market.json", "w")); commit("data for held run")
 rc, o = deploy(tested(), dict(env, LIVE_DERIVS=f"{T}/missing.json", SNAP_RETRY_SLEEP="0"))
 ok(rc != 0 and "Publish HELD" in o and o.count("unreadable (attempt") == 3 and open(f"{live}/build.json").read() == before and not os.path.exists(f"{T}/site"), "(c) live derivs unreadable: 3 attempts, publish HELD (red), nothing deployed", o[-400:])
+# 7 Dec race (run 47761402038): CI has deployed newer code C (descendant of pages-tested A) but the tag still points at A.
+# A data snapshot asked to publish A must use live C + newest data, not refuse (that refusal left the site stale).
+json.dump(json.load(open(f"{ROOT}/data/_runs.json")), open(f"{live}/data/_runs.json", "w"))
+json.dump(DV, open(f"{live}/data/derivs.json", "w"))
+rc, o = deploy(tested()); ok(rc == 0, "clean deploy before the pages-tested race test", o[-300:])
+open(f"{wk}/index.html", "w").write("C_RACE"); C = commit("ci deployed, pages-tested not yet moved")
+json.dump({"code_sha": C, "data_sha": json.load(open(f"{live}/build.json"))["data_sha"], "built": "2026-12-07T06:00:00Z"}, open(f"{live}/build.json", "w"))
+open(f"{live}/index.html", "w").write("C_RACE")
+json.dump({"updated": "2026-10-15T13:00:00Z"}, open(f"{wk}/data/market.json", "w")); commit("data after the CI deploy")
+ok(tested() == A and tested() != C, "pages-tested tag still A (not yet promoted)", (tested(), A, C))
+rc, o = deploy(tested())
+ok(rc == 0 and "publishing live code" in o and open(f"{live}/index.html").read() == "C_RACE" and json.load(open(f"{live}/build.json"))["code_sha"] == C and json.load(open(f"{live}/data/market.json"))["updated"] == "2026-10-15T13:00:00Z",
+   "pages-tested A, live already C (descendant): data publish uses live C + newest data, does not refuse", o[-500:])
+# rollback may still restore the older tested tag
+r = sh("bash", ".github/scripts/snapshot.sh", f"{T}/site", A, "--rollback", cwd=wk, env=env, check=False)
+ok(r.returncode == 0 and "rollback:" in (r.stdout+r.stderr) and json.load(open(f"{T}/site/build.json"))["code_sha"] == A, "rollback may still go back from live C to tested A", (r.returncode, (r.stdout+r.stderr)[-400:]))
 shutil.rmtree(T, ignore_errors=True)
 print("FAILS:", len(F), F); sys.exit(1 if F else 0)
