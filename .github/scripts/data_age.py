@@ -27,9 +27,9 @@ def fmt_age_h(h, lim):
         return f"{s2}h"
     return f"{s}h"
 LAST_RUN_MAX_MIN = 90
-# TEMPORARY (7 Dec, interim PR): FRED stopped publishing DEXUSEU/DEXJPUS/DEXCHUS on 2026-11-23 while the Fed's own H.10 release is current.
+# TEMPORARY (7 Dec, interim PR): FRED is lagging on DEXUSEU/DEXJPUS/DEXCHUS (it updated on 30 Nov but only had data up to 2026-11-23) while the Fed's own H.10 release is current.
 # These three still show the stale warning (here as ::warning, and stale in the app) but must not fail the alarm, which would stop the hourly refresh and dispatch.
-# TODO: remove when the H.10 fallback lands (branch fix/fx-h10-fallback). Twins: worker/src/index.js FX_NONBLOCKING_TEMP, tests/tsmoke.js FX_NONBLOCKING_TEMP (tests/tfxnonblock.py asserts all three match).
+# TODO: remove when the H.10 fallback lands (branch fix/fx-h10-fallback). BACKSTOP: tests/tfxexpiry.py fails from 2026-12-21 UTC while this exemption is still in the code. Twins: worker/src/index.js FX_NONBLOCKING_TEMP, tests/tsmoke.js FX_NONBLOCKING_TEMP (tests/tfxnonblock.py asserts all three match).
 FX_NONBLOCKING_TEMP = ('DEXUSEU', 'DEXJPUS', 'DEXCHUS')
 NYSED = ('SP500',)  # = scripts/runs_log.py NYSED (tests/tsp500.py asserts both); judged in NYSE trading days, recomputed against now
 NYSED_LIM = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'shared', 'freshness.json')))['sp500_trading_days']
