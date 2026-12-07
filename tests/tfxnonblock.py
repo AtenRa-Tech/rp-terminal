@@ -29,7 +29,7 @@ rc, o = run(X); ok(rc == 1 and 'macro fetch' in o, 'alarm: macro fetch itself st
 # Worker + smoke twins
 js = r"""
 import('%s/worker/src/index.js').then(W=>{const R=JSON.parse(process.argv[1]);const w=[];const bad=W.staleProblems(R,Date.parse('%s'),w);
-const S=require('%s/tests/tsmoke.js');console.log(JSON.stringify({bad,w,wl:W.FX_NONBLOCKING_TEMP,sl:S.FX_NONBLOCKING_TEMP}))})""" % (ROOT, NOW, ROOT)
+const S=require('%s/tests/tsmoke.js');const v=(id,a)=>S.fxVerdict(id,a);console.log(JSON.stringify({bad,w,wl:W.FX_NONBLOCKING_TEMP,sl:S.FX_NONBLOCKING_TEMP,sv:[v('DEXUSEU',14.2),v('DEXJPUS',30),v('DEXCHUS',15),v('DEXUSEU',14),v('DTWEXBGS',14.2),v('DEXUSEU',3),v('DTWEXBGS',3)]}))})""" % (ROOT, NOW, ROOT)
 r = subprocess.run(['node', '-e', js, json.dumps(BASE)], capture_output=True, text=True, cwd=ROOT)
 try: j = json.loads(r.stdout.strip().splitlines()[-1])
 except Exception: j = {}; print(r.stdout, r.stderr)
@@ -38,7 +38,8 @@ ok(j.get('bad') == [] or (j.get('bad') is not None and not any('macro DEX' in b 
 ok(len(j.get('w', [])) == 3, 'worker: the 3 FX series are returned as warnings', j)
 ok(sorted(j.get('wl', [])) == sorted(j.get('sl', [])) == sorted(data_age.FX_NONBLOCKING_TEMP) == ['DEXCHUS', 'DEXJPUS', 'DEXUSEU'], 'data_age.py, worker and tsmoke carry the same 3 temporary series', j)
 sm = open(os.path.join(ROOT, 'tests/tsmoke.js')).read()
-ok('TEMPORARILY non-blocking' in sm and 'FX_NONBLOCKING_TEMP.includes(id)' in sm, 'smoke: stale FX warns (WARN line), other series keep ok()')
+ok(j.get('sv') == ['warn', 'warn', 'warn', 'ok', 'fail', 'ok', 'ok'], 'smoke verdict: stale DEXUSEU/DEXJPUS/DEXCHUS = warn (smoke passes), stale DTWEXBGS = fail, fresh = ok', j.get('sv'))
+ok('fxVerdict(id,age(id))' in sm and "v==='warn'" in sm and 'TEMPORARILY non-blocking' in sm, 'smoke: the macro file check uses fxVerdict (WARN line, no ok(false))')
 ok('"DTWEXBGS"' not in json.dumps(j.get('wl')) and 'DTWEXBGS' not in j.get('wl', []), 'DTWEXBGS is not in the temporary list')
 # runs_log still marks the series not ok (the app stale label stays honest)
 sys.path.insert(0, os.path.join(ROOT, 'scripts')); import runs_log as rl; from datetime import datetime as D
