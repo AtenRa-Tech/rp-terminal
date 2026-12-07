@@ -15,8 +15,10 @@ https://atenra-tech.github.io/rp-terminal/
 H.10 release (FRED stopped at 2026-11-23 while H.10 had 23-27 Nov), `scripts/fetch_macro.py` takes the newer days from the H.10 historical-rates pages
 (`federalreserve.gov/releases/h10/hist/dat00_{eu,ja,ch}.htm`) and records the source per series in `data/macro.json`: `latest_source` (`fred` or `h10`) and
 `value_sources` (`fred.through`, `h10.from`, `h10.through`). The 14-day stale alarm (`shared/freshness.json` `h10_days`) is unchanged, so it still fires if both stop.
-Known expiry: the Fed retires the Data Download Program preformatted packages on 31 Mar 2027 (DDP pages removed 1 Jul 2027). The fallback does not use the DDP
-(its CSV/XML lagged the release itself on 7 Dec), only the release pages; if those ever move the fallback logs a warning and the series stays on FRED.
+Known expiry 2027-03-31: the Fed announced that the Data Download Program preformatted packages are retired on 31 Mar 2027 (DDP pages removed 1 Jul 2027). The fallback does
+not use the DDP (its CSV/XML lagged the release itself on 7 Dec), only the H.10 release pages, but we treat that date as when they may move: `tests/tfxh10_expiry.py` fails from
+2027-03-01 UTC until someone checks the three pages still serve and parse and bumps `H10_SOURCE_REVIEWED` in `scripts/fetch_macro.py`. If the pages move, the fallback logs a
+warning and the series stays on FRED.
 
 Every file has a top-level `updated` (ISO UTC) plus `last_date` per dataset so the app can flag stale data.
 

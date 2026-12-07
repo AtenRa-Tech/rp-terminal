@@ -28,6 +28,8 @@ echo "== tsp500 (py)"; python3 tsp500.py || { echo '!! tsp500 failed'; bad=1; }
 echo "== tmacro_cadence (py)"; python3 tmacro_cadence.py || { echo '!! tmacro_cadence failed'; bad=1; }
 # 7 Dec: DEXUSEU/DEXJPUS/DEXCHUS fall back to the Fed's H.10 pages when FRED lags it by > 7 days (source recorded); the 14-day alarm is unchanged
 echo "== tfxh10 (py)"; python3 tfxh10.py || { echo '!! tfxh10 failed'; bad=1; }
+# fails from 2027-03-01 UTC until the H.10 hist pages are re-checked (the Fed retires the DDP packages 31 Mar 2027)
+echo "== tfxh10_expiry (py)"; python3 tfxh10_expiry.py || { echo '!! tfxh10_expiry failed'; bad=1; }
 echo "== tetfstale"; out=$(timeout 1200 node -r ./freeze/preload.js tetfstale.js 2>&1); rc=$?; echo "$out" | tail -n 40
 if [ $rc -ne 0 ] || echo "$out" | grep -qE '^FAIL |FAILS: [1-9]'; then echo "!! tetfstale failed (rc=$rc)"; bad=1; fi
 exit $bad

@@ -86,9 +86,14 @@ def fred(sid):
 # days straight from the Fed and say so in the series metadata (value_sources / latest_source). The 14-day stale alarm (shared/freshness.json
 # h10_days) is untouched: it still fires if BOTH sources stop.
 # Source: the H.10 release pages (historical rates, one page per currency, full daily history, updated with every Monday release). NOT the Data
-# Download Program: its DDP datadownload/Output.aspx CSV and FRB_h10_xml.zip carried ND for 24-27 Nov on 7 Dec (they lag the release itself),
-# and the Fed retires the DDP preformatted packages on 31 Mar 2027 (DDP pages removed 1 Jul 2027). KNOWN EXPIRY: if the release pages ever move,
-# the fallback logs "H.10 fallback failed" and the series simply stays on FRED (the stale alarm then does its job); no custom DDP endpoint is used.
+# Download Program: its DDP datadownload/Output.aspx CSV and FRB_h10_xml.zip carried ND for 24-27 Nov on 7 Dec (they lag the release itself).
+# KNOWN EXPIRY 2027-03-31: the Fed announced that the DDP preformatted data packages are retired on 31 Mar 2027 and the DDP pages removed on 1 Jul 2027
+# (federalreserve.gov/releases/h10/current/). The hist pages are release pages, not the DDP, and nothing says they go, but they sit next to it, so we treat
+# 31 Mar 2027 as the date they may move. tests/tfxh10_expiry.py FAILS from 2027-03-01 UTC until someone checks the three pages still serve and still parse
+# and bumps H10_SOURCE_REVIEWED below (or moves the source). If the pages do move, the fallback logs "H.10 fallback failed" and the series stays on FRED
+# (the 14-day stale alarm then does its job); no custom DDP endpoint is used.
+H10_KNOWN_EXPIRY = "2027-03-31"
+H10_SOURCE_REVIEWED = "2026-12-07"  # last date a person confirmed the hist pages serve and parse; bump it when you re-check them
 H10_LAG_DAYS = 7
 H10_BASE = "https://www.federalreserve.gov/releases/h10/hist/dat00_{}.htm"
 H10_PAGES = {"DEXUSEU": ("eu", "Euro"), "DEXJPUS": ("ja", "Yen"), "DEXCHUS": ("ch", "Renminbi")}  # page code, word in the page's table title
