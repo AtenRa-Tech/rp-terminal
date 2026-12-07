@@ -72,11 +72,8 @@ export function batchDue(checked, now) {
 // Never light_checked_at: a light ETF re-fetch must leave the batch due.
 export const checkedAt = (j) => (j && j.checked_at) || null;
 
-// TEMPORARY (7 Dec, interim): FRED lags the Fed's H.10 for these three; still reported as warnings, never a problem (no heartbeat fail). TODO: remove when the H.10 fallback lands.
-// Twins: .github/scripts/data_age.py FX_NONBLOCKING_TEMP, tests/tsmoke.js FX_NONBLOCKING_TEMP.
-export const FX_NONBLOCKING_TEMP = ["DEXUSEU", "DEXJPUS", "DEXCHUS"];
 // port of .github/scripts/data_age.py check(): every problem that makes the live stale alarm fail
-export function staleProblems(R, now, warnings = []) {
+export function staleProblems(R, now) {
   const bad = [];
   if (!R) return ["_runs.json unreadable"];
   if (!R.last_run) return ["_runs.json has no last_run (seed or broken)"];
@@ -93,10 +90,7 @@ export function staleProblems(R, now, warnings = []) {
   const mk = R.market || {};
   if (!mk.updated || mk.limit_h == null) bad.push("market: no updated/limit_h");
   else { const h = (now - ms(mk.updated)) / H; if (!(h <= mk.limit_h)) bad.push(`market: ${fmtAgeH1(h, mk.limit_h)} old > limit ${mk.limit_h}h`); }
-  for (const [s, v] of Object.entries(R.macro || {})) if (v && typeof v === "object" && v.ok === false) {
-    if (FX_NONBLOCKING_TEMP.includes(s)) warnings.push(`macro ${s}: past its limit (${v.limit}); temporarily non-blocking`);
-    else bad.push(`macro ${s}: past its limit (${v.limit})`);
-  }
+  for (const [s, v] of Object.entries(R.macro || {})) if (v && typeof v === "object" && v.ok === false) bad.push(`macro ${s}: past its limit (${v.limit})`);
   const mc = R.macro_checked;
   if (mc == null) bad.push("macro_checked missing (macro fetch time unknown)");
   else if (!mc.checked_at) bad.push("macro fetch: no checked_at");
@@ -136,9 +130,7 @@ export async function tick(env, deps = {}) {
   out.derivs_age_h = age == null ? null : displayAgeH(age, DISPATCH_DERIVS_H);
   const due = batchDue([checkedAt(MA.j), checkedAt(ET.j)], now);
   out.batch_due = due;
-  const warns = [];
-  const stale = staleProblems(R.j, now, warns);
-  if (warns.length) out.warnings = warns;
+  const stale = staleProblems(R.j, now);
   if (R.j) problems.push(...stale);
   const derivsStale = age == null || age > DISPATCH_DERIVS_H;
   out.want = derivsStale || due;
