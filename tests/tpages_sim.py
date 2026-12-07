@@ -2,7 +2,7 @@
 """P1 (15 Oct) proof, local and hermetic: three Pages deploys started at once (CI code deploy, data publish, data publish) through ONE `pages`
 group that keeps one running + one pending run (a newer pending run cancels the older pending one). Every ordering and every dropped run is
 replayed against a local origin with the real .github/scripts/snapshot.sh + tested_sha.sh. Checks: live ends on the newest TESTED code and the
-newest data/ on main; an untested code commit on main never ships through a data publish; a deploy older than live (code or data) is refused."""
+newest data/ on main; an untested code commit on main never ships through a data publish; a data publish whose pages-tested sha is an ancestor of live uses live code (does not refuse)."""
 import itertools, json, os, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); F = []
 def ok(c, n, x=''):
@@ -46,13 +46,13 @@ def scenario(order, drop):
     b = json.load(open(f"{live}/build.json")); mk = json.load(open(f"{live}/data/market.json"))["updated"]
     newest_tested = C if drop != "code" else A
     res = dict(order=order, drop=drop, log=log, final_code=b["code_sha"][:7], want=newest_tested[:7], data=mk, untested_shipped=U in shipped)
-    # refusal: a deploy of OLDER code than live must fail
+    # 7 Dec: a data publish of older pages-tested A while live is already C (descendant) uses C, it does not refuse
     old = deploy(A) if b["code_sha"] == C else None
-    res["old_refused"] = None if old is None else (old.returncode != 0 and "older than" in old.stdout + old.stderr)
+    res["old_used_live"] = None if old is None else (old.returncode == 0 and json.load(open(f"{live}/build.json"))["code_sha"] == C and "publishing live code" in (old.stdout + old.stderr))
     shutil.rmtree(T, ignore_errors=True); return res
 for order in itertools.permutations(["code", "data1", "data2"]):
     r = scenario(list(order), order[1])
     lab = f"start {'+'.join(order)}, {order[1]} dropped (pending replaced)"
     ok(r["final_code"] == r["want"] and r["data"] == "2026-10-15T12:00:00Z" and not r["untested_shipped"], f"{lab}: live = newest tested code {r['want']} + newest data; untested U never shipped", r)
-    if r["old_refused"] is not None: ok(r["old_refused"], f"{lab}: a later deploy of older code is refused", r)
+    if r["old_used_live"] is not None: ok(r["old_used_live"], f"{lab}: a later data publish of older pages-tested uses live code, does not refuse", r)
 print("FAILS:", len(F), F); sys.exit(1 if F else 0)
