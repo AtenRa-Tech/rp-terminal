@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""7 Dec 2026: DEXUSEU / DEXJPUS / DEXCHUS fall back to the Fed's own H.10 release pages when FRED's latest observation is more than 7 days behind
-H.10's latest (FRED stopped at 2026-11-23 while H.10 had 23-27 Nov). Each series records where its values came from (fred / h10). The 14-day stale alarm
-is unchanged and still fires when BOTH sources stop. No network: every fetch is a mock."""
+"""7 Dec 2026: DEXUSEU / DEXJPUS / DEXCHUS fall back to the Fed's own H.10 release pages whenever H.10 has a newer day than FRED.
+The H.10 page is fetched only when FRED's newest observation is more than 1 day old. Each series records where its values came from (fred / h10).
+The 14-day stale alarm is unchanged and still fires when BOTH sources stop. No network: every fetch is a mock."""
 import copy, datetime as dt, importlib.util, io, json, os, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); F = []
 def ok(c, n, x=''):
@@ -27,9 +27,9 @@ def h10_html(sid, last, nd=()):
 m = load('2026-12-08'); SID = 'DEXUSEU'
 f = fred_pts(SID, '2026-11-23'); h = m.parse_h10_hist(h10_html(SID, '2026-12-04').decode(), 'Euro')
 pts, vs = m.h10_merge(f, h)
-ok(vs == {'fred': {'through': '2026-11-23'}, 'h10': {'from': '2026-11-24', 'through': '2026-12-04'}} and pts[-1][0] == '2026-12-04' and pts[:len(f)] == f, 'FRED 11 days behind H.10 (> 7): H.10 days appended after FRED, FRED values untouched', vs)
+ok(vs == {'fred': {'through': '2026-11-23'}, 'h10': {'from': '2026-11-24', 'through': '2026-12-04'}} and pts[-1][0] == '2026-12-04' and pts[:len(f)] == f, 'FRED behind H.10 (any newer H.10 day): H.10 days appended after FRED, FRED values untouched', vs)
 f3 = fred_pts(SID, '2026-11-27'); pts3, vs3 = m.h10_merge(f3, h)
-ok((dt.date(2026, 12, 4) - dt.date(2026, 11, 27)).days == 7 and 'h10' not in vs3 and pts3 == f3, 'FRED exactly 7 days behind H.10 -> FRED (the rule is more than 7)', vs3)
+ok((dt.date(2026, 12, 4) - dt.date(2026, 11, 27)).days == 7 and 'h10' in vs3 and pts3[-1][0] == '2026-12-04', 'FRED 7 days behind H.10 still uses H.10 (any newer day is enough)', vs3)
 f4 = fred_pts(SID, '2026-12-04'); pts4, vs4 = m.h10_merge(f4, h)
 ok('h10' not in vs4 and pts4 == f4 and vs4 == {'fred': {'through': '2026-12-04'}}, 'FRED current: FRED only, no h10 in the metadata', vs4)
 bad = copy.deepcopy(f); bad = [[d, v * 1.05] for d, v in bad]
@@ -46,9 +46,13 @@ except ValueError as e: ok(True, 'a moved/empty page is rejected')
 calls = []
 def fetch_ok(url): calls.append(url); sid = {v[0]: k for k, v in PAGE.items()}[url.rsplit('_', 1)[1][:2]]; return h10_html(sid, '2026-12-04')
 pts, meta = m.h10_fx(SID, fred_pts(SID, '2026-11-23'), fetch_ok)
-ok(meta['latest_source'] == 'h10' and meta['value_sources']['h10']['from'] == '2026-11-24' and pts[-1][0] == '2026-12-04' and len(calls) == 1 and calls[0].endswith('dat00_eu.htm'), 'h10_fx: FRED lagging -> latest_source=h10, source ranges recorded, one fetch of the Fed page', (meta, calls))
+ok(meta['latest_source'] == 'h10' and meta['value_sources']['h10']['from'] == '2026-11-24' and pts[-1][0] == '2026-12-04' and len(calls) == 1 and calls[0].endswith('dat00_eu.htm'), 'h10_fx: FRED lagging (FRED > 1 day old, H.10 newer) -> latest_source=h10, one fetch of the Fed page', (meta, calls))
+calls.clear(); pts, meta = m.h10_fx(SID, fred_pts(SID, '2026-12-07'), fetch_ok)
+ok(meta == {'latest_source': 'fred', 'value_sources': {'fred': {'through': '2026-12-07'}}} and not calls, 'h10_fx: FRED newest is 1 day old -> no H.10 fetch', (meta, calls))
+calls.clear(); pts, meta = m.h10_fx(SID, fred_pts(SID, '2026-12-08'), fetch_ok)
+ok(meta['latest_source'] == 'fred' and not calls, 'h10_fx: FRED newest is today -> no H.10 fetch', (meta, calls))
 calls.clear(); pts, meta = m.h10_fx(SID, fred_pts(SID, '2026-12-04'), fetch_ok)
-ok(meta == {'latest_source': 'fred', 'value_sources': {'fred': {'through': '2026-12-04'}}} and not calls, 'h10_fx: FRED current -> latest_source=fred and the Fed page is not even fetched', (meta, calls))
+ok(meta['latest_source'] == 'fred' and 'h10' not in meta['value_sources'] and pts[-1][0] == '2026-12-04' and len(calls) == 1, 'h10_fx: FRED > 1 day old but H.10 is not newer -> fetch, stay on FRED', (meta, calls))
 def boom(url): raise OSError('timeout')
 pts, meta = m.h10_fx(SID, fred_pts(SID, '2026-11-23'), boom)
 ok(meta['latest_source'] == 'fred' and 'h10_error' in meta and pts[-1][0] == '2026-11-23', 'h10_fx: H.10 unreachable -> stays on FRED (stale alarm decides), error noted', meta)
@@ -69,7 +73,7 @@ def run_main(today, fred_last, h10_last):
         raise OSError('offline in test: ' + url)
     mm.get = get; mm.main(); return json.load(open(mm.OUT))
 sys.stdout, so = io.StringIO(), sys.stdout
-try: lag = run_main('2026-12-08', '2026-11-23', '2026-12-04'); cur = run_main('2026-12-08', '2026-12-04', '2026-12-04'); both = run_main('2026-12-08', '2026-11-23', '2026-11-23')
+try: lag = run_main('2026-12-08', '2026-11-23', '2026-12-04'); cur = run_main('2026-12-08', '2026-12-04', '2026-12-04'); both = run_main('2026-12-08', '2026-11-23', '2026-11-23'); today_case = run_main('2026-12-07', '2026-11-23', '2026-11-27'); gap5 = run_main('2026-12-04', '2026-11-19', '2026-11-24'); gap7 = run_main('2026-12-04', '2026-11-17', '2026-11-24')
 finally: sys.stdout = so
 for sid in BASE:
     s = lag['series'][sid]
@@ -92,4 +96,14 @@ ok(len(alarm(both, '2026-12-08')) == 3 and all('14 days' in b for b in alarm(bot
 ok(alarm(lag, '2026-12-08') == [] and alarm(cur, '2026-12-08') == [], 'H.10 days in (or FRED current): the alarm is quiet')
 ok(len(alarm(lag, '2026-12-19')) == 3, 'H.10 itself stops at 2026-12-04: alarm fires again 15 days later', alarm(lag, '2026-12-19'))
 ok(json.load(open(os.path.join(ROOT, 'shared/freshness.json')))['h10_days'] == 14, 'shared/freshness.json h10_days is still 14')
+H10_DAYS = json.load(open(os.path.join(ROOT, 'shared/freshness.json')))['h10_days']
+age_today = (dt.date(2026, 12, 7) - dt.date(2026, 11, 27)).days
+for sid in BASE:
+    s = today_case['series'][sid]
+    ok(s['latest_source'] == 'h10' and s['last_date'] == '2026-11-27' and s['value_sources'] == {'fred': {'through': '2026-11-23'}, 'h10': {'from': '2026-11-24', 'through': '2026-11-27'}}, f"today's case {sid}: FRED last 2026-11-23, H.10 last 2026-11-27, check 2026-12-07 -> source=h10", {k: v for k, v in s.items() if k != 'points'})
+ok(age_today == 10 and age_today <= H10_DAYS and alarm(today_case, '2026-12-07') == [], "today's case: last_date 2026-11-27 is 10 days old on 2026-12-07, 14-day alarm and smoke stay green", (age_today, alarm(today_case, '2026-12-07')))
+# lasting gap on 2026-12-04: H.10 through 2026-11-24 is 10 days old; FRED 2026-11-19 is 5 calendar days behind, FRED 2026-11-17 is 7 (weekdays both ends)
+for label, j, fred_last in (('5 days behind', gap5, '2026-11-19'), ('7 days behind', gap7, '2026-11-17')):
+    s = j['series']['DEXUSEU']
+    ok(s['latest_source'] == 'h10' and s['last_date'] == '2026-11-24' and s['value_sources']['fred']['through'] == fred_last and alarm(j, '2026-12-04') == [], f'lasting gap: H.10 ~10 days old, FRED {label} still uses H.10; 14-day alarm stays green', {k: v for k, v in s.items() if k != 'points'})
 print('FAILS: %d' % len(F)); sys.exit(1 if F else 0)

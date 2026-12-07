@@ -82,9 +82,9 @@ def fred(sid):
 
 # ---- H.10 fallback for the three daily FX series (7 Dec 2026) --------------------------------------------------------------------------
 # FRED stopped updating DEXUSEU / DEXJPUS / DEXCHUS on 2026-11-23 while the Fed's own H.10 release of 30 Nov already had 23-27 Nov. FRED's
-# series ARE the H.10 values, so when FRED's latest observation is more than H10_LAG_DAYS behind the latest H.10 observation we take the newer
-# days straight from the Fed and say so in the series metadata (value_sources / latest_source). The 14-day stale alarm (shared/freshness.json
-# h10_days) is untouched: it still fires if BOTH sources stop.
+# series ARE the H.10 values. When FRED's newest observation is more than one day old we fetch the H.10 page; if H.10 has any newer day than
+# FRED we append those days and record source=h10 in the series metadata (value_sources / latest_source). The 14-day stale alarm
+# (shared/freshness.json h10_days) is untouched: it still fires if BOTH sources stop.
 # Source: the H.10 release pages (historical rates, one page per currency, full daily history, updated with every Monday release). NOT the Data
 # Download Program: its DDP datadownload/Output.aspx CSV and FRB_h10_xml.zip carried ND for 24-27 Nov on 7 Dec (they lag the release itself).
 # KNOWN EXPIRY 2027-03-31: the Fed announced that the DDP preformatted data packages are retired on 31 Mar 2027 and the DDP pages removed on 1 Jul 2027
@@ -94,7 +94,7 @@ def fred(sid):
 # (the 14-day stale alarm then does its job); no custom DDP endpoint is used.
 H10_KNOWN_EXPIRY = "2027-03-31"
 H10_SOURCE_REVIEWED = "2026-12-07"  # last date a person confirmed the hist pages serve and parse; bump it when you re-check them
-H10_LAG_DAYS = 7
+H10_FETCH_AFTER_DAYS = 1  # only fetch the H.10 page when FRED's newest observation is more than 1 day old (CNG, 7 Dec)
 H10_BASE = "https://www.federalreserve.gov/releases/h10/hist/dat00_{}.htm"
 H10_PAGES = {"DEXUSEU": ("eu", "Euro"), "DEXJPUS": ("ja", "Yen"), "DEXCHUS": ("ch", "Renminbi")}  # page code, word in the page's table title
 _H10_ROW = re.compile(r'<th[^>]*>\s*(\d{1,2}-[A-Za-z]{3}-\d{2})\s*</th>\s*<td[^>]*>\s*([0-9.]+|ND)\s*</td>')
@@ -115,13 +115,12 @@ def parse_h10_hist(html, word=None):
     return pts
 
 
-def h10_merge(fred_pts, h10_pts, lag_days=H10_LAG_DAYS):
-    """(points, value_sources). Uses H.10 only when its newest observation is more than lag_days after FRED's newest; then FRED's points are kept
-    and H.10's newer days are appended. The overlap (>= 3 shared days, last 20) must agree to 0.1% or the page is rejected (wrong series/units)."""
+def h10_merge(fred_pts, h10_pts):
+    """(points, value_sources). If H.10's newest date is later than FRED's, FRED's points are kept and H.10's newer days are appended (source=h10
+    for those values). Same newest date (or H.10 behind) stays on FRED. The overlap (>= 3 shared days, last 20) must agree to 0.1% or the page is rejected."""
     f_last, h_last = fred_pts[-1][0], h10_pts[-1][0]
     vs = {"fred": {"through": f_last}}
-    lag = (dt.date.fromisoformat(h_last) - dt.date.fromisoformat(f_last)).days
-    if lag <= lag_days:
+    if h_last <= f_last:
         return fred_pts, vs
     fd = dict(fred_pts); hd = dict(h10_pts)
     common = sorted(set(fd) & set(hd))[-20:]
@@ -133,11 +132,11 @@ def h10_merge(fred_pts, h10_pts, lag_days=H10_LAG_DAYS):
 
 
 def h10_fx(sid, fred_pts, fetch=None):
-    """Points + metadata for one FX series: FRED, plus the Fed's H.10 days when FRED lags it by more than H10_LAG_DAYS. Never raises: an H.10
-    problem leaves FRED as is (and is printed as a warning). The page is only fetched when FRED is already > H10_LAG_DAYS old by the calendar."""
+    """Points + metadata for one FX series: FRED, plus any newer H.10 days when H.10's latest date is after FRED's. Never raises: an H.10
+    problem leaves FRED as is (and is printed as a warning). The page is only fetched when FRED's newest observation is more than H10_FETCH_AFTER_DAYS old."""
     fetch = fetch or get
     meta = {"latest_source": "fred", "value_sources": {"fred": {"through": fred_pts[-1][0]}}}
-    if (TODAY - dt.date.fromisoformat(fred_pts[-1][0])).days <= H10_LAG_DAYS:
+    if (TODAY - dt.date.fromisoformat(fred_pts[-1][0])).days <= H10_FETCH_AFTER_DAYS:
         return fred_pts, meta
     code, word = H10_PAGES[sid]
     try:
@@ -295,7 +294,7 @@ def main():
         try:
             pts = fred(sid)
             meta, src = None, f"FRED {sid}"
-            if sid in H10_PAGES:  # 7 Dec: Fed H.10 fills in when FRED lags it by more than 7 days; each series records where its values came from
+            if sid in H10_PAGES:  # 7 Dec: Fed H.10 fills in whenever it has a newer day than FRED (page fetched only when FRED is > 1 day old)
                 pts, meta = h10_fx(sid, pts)
                 if meta["latest_source"] == "h10":
                     vs = meta["value_sources"]

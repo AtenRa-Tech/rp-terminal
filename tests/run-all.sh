@@ -26,7 +26,7 @@ echo "== tetf_pending (py)"; python3 tetf_pending.py || { echo '!! tetf_pending 
 echo "== tsp500 (py)"; python3 tsp500.py || { echo '!! tsp500 failed'; bad=1; }
 # 25 Nov: macro re-fetched by any run once data/macro.json checked_at is >= 6h old
 echo "== tmacro_cadence (py)"; python3 tmacro_cadence.py || { echo '!! tmacro_cadence failed'; bad=1; }
-# 7 Dec: DEXUSEU/DEXJPUS/DEXCHUS fall back to the Fed's H.10 pages when FRED lags it by > 7 days (source recorded); the 14-day alarm is unchanged
+# 7 Dec: DEXUSEU/DEXJPUS/DEXCHUS fall back to the Fed's H.10 pages whenever H.10 has a newer day than FRED (page fetched only when FRED is > 1 day old); 14-day alarm unchanged
 echo "== tfxh10 (py)"; python3 tfxh10.py || { echo '!! tfxh10 failed'; bad=1; }
 # fails from 2027-03-01 UTC until the H.10 hist pages are re-checked (the Fed retires the DDP packages 31 Mar 2027)
 echo "== tfxh10_expiry (py)"; python3 tfxh10_expiry.py || { echo '!! tfxh10_expiry failed'; bad=1; }
