@@ -2,7 +2,8 @@
 // Supervisor + team-vote cases: query lengths <= 512; split caps (accounts 100 / keywords 200 billed posts, 298 / 96 requests) and no
 // starvation of the accounts lane; accounts catch-up pagination to since_id; halt + red alert instead of a silent skip; wire-halt.yml
 // dispatched at most once per UTC day (also for 401/403); since_id round-trip; first run without backfill; dedupe; 429/5xx back-off;
-// no-token quiet no-op; wire-halt.yml triggers (workflow_dispatch only); secrets never logged or stored.
+// no-token quiet no-op; wire-halt.yml triggers (workflow_dispatch only); secrets never logged or stored; first-week daily reserve-usage
+// log (read-only on the hourly tick); issuer accounts Grayscale, Bitwise, 21shares_us, vaneck_us, DigitalAssets.
 const path = require('path'), fs = require('fs');
 const ROOT = path.resolve(__dirname, '..'); const fails = [];
 const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m + (c ? '' : ' :: ' + JSON.stringify(x))); if (!c) fails.push(m); };
@@ -48,7 +49,12 @@ function net(responses, gh = 204) {
 
   // query lengths, caps, crons
   for (const [k, Q] of Object.entries(W.QUERIES)) ok(Q.q.length <= 512 && W.QUERY_MAX === 512, `${k} query is ${Q.q.length} chars (<= 512, X recent search self-serve limit)`, Q.q);
-  ok(['swiftcommunity', 'chainlink', 'Strategy', 'saylor', 'The_DTCC'].every((a) => W.QUERIES.accounts.q.includes(`from:${a}`)), 'accounts query has the five from: accounts');
+  const ORIG = ['swiftcommunity', 'chainlink', 'Strategy', 'saylor', 'The_DTCC'];
+  const ISSUERS = ['Grayscale', 'Bitwise', '21shares_us', 'vaneck_us', 'DigitalAssets'];
+  ok([...ORIG, ...ISSUERS].every((a) => W.QUERIES.accounts.q.includes(`from:${a}`)), 'accounts query has the original five plus Grayscale, Bitwise, 21shares_us, vaneck_us and DigitalAssets');
+  ok(ISSUERS.every((a) => W.QUERIES.keywords.q.includes(`-from:${a}`)), 'keyword query excludes the issuer / Fidelity accounts (they are read on the accounts lane)');
+  ok(W.QUERIES.accounts.q.includes('from:vaneck_us') && !/from:vaneck(?!_us)/.test(W.QUERIES.accounts.q), 'VanEck is from:vaneck_us only (not the @vaneck lookalike)');
+  ok(W.ACCOUNTS.length === 10 && W.ACCOUNTS.includes('DigitalAssets') && !W.ACCOUNTS.some((a) => a.toLowerCase() === 'vaneck'), '10 accounts; Fidelity Digital Assets handle is DigitalAssets; no bare vaneck');
   ok(['Saylor', 'MicroStrategy', 'FOMC', 'Fed', 'Chainlink', 'BlackRock', 'Grayscale', 'Bitwise', 'Fidelity', 'ARK', 'ARKB'].every((w) => new RegExp(`(\\(| )${w.replace('$', '\\$')}( |\\))`).test(W.QUERIES.keywords.q)), 'keyword query has Saylor/Strategy/Fed/Chainlink/issuer words incl. ARK and ARKB');
   ok(W.QUERIES.accounts.daily_posts === 100 && W.QUERIES.keywords.daily_posts === 200 && W.DAILY_POST_CAP === 300, 'split post caps: accounts 100 + keywords 200 = 300');
   ok(W.QUERIES.accounts.daily_requests === 298 && W.QUERIES.keywords.daily_requests === 96 && W.DAILY_REQUEST_CAP === 394, 'request caps: accounts 288 runs + 10 catch-up pages (100 posts / 10) = 298, keywords 96, total 394');
@@ -191,6 +197,23 @@ function net(responses, gh = 204) {
   { const kvB = kvMock({ 'wire:state': st0({ q: { keywords: { since_id: '5' } } }) });
     r = await run('keywords', ENV(kvB), [{ status: 400, body: { title: 'Invalid Request' } }]);
     const q = state(kvB).q.keywords; ok(!q.since_id && q.backoff_until === NOW + 60 * MIN && r.gh.length === 0, '400 (e.g. since_id older than 7 days): since_id dropped, 60 min wait, restarts from start_time, no alert', q); }
+
+  // first-week daily reserve-usage logging (hourly tick is read-only; nothing under data/)
+  ok(W.USAGE_LOG_DAYS === 7 && W.addUtcDays('2026-12-07', 7) === '2026-12-14', 'reserve usage window is 7 UTC days');
+  ok(W.reserveUsageLine({ day: '2026-12-08', posts: { accounts: 12, keywords: 40 } }) === 'RP Wire reserve 2026-12-08 UTC: accounts 12/100 billed posts, keywords 40/200. If usage nears the cap, the issuers move back to the keywords lane first.', 'reserve line names both lanes against the 100 / 200 caps and the issuer-move-back rule');
+  { const kvU = kvMock();
+    r = await run('accounts', ENV(kvU), [page([big(1)])]);
+    ok(state(kvU).usage_log_start === '2026-11-30', 'first live wire tick starts the 7-day usage-log window', state(kvU));
+    const puts = kvU.puts.length;
+    const line = await W.reserveUsageForLog(ENV(kvU), NOW);
+    ok(line === W.reserveUsageLine(state(kvU)) && /accounts 1\/100/.test(line) && /keywords 0\/200/.test(line) && kvU.puts.length === puts, 'hourly-style read logs today\'s totals and does not write KV', line);
+    ok(W.shouldLogReserveUsage(state(kvU), '2026-11-30') && W.shouldLogReserveUsage(state(kvU), '2026-12-06') && !W.shouldLogReserveUsage(state(kvU), '2026-12-07'), 'window is start through start+6; the 8th UTC day does not log');
+    const rolled = W.rollDay(state(kvU), Date.parse('2026-12-01T00:07:00Z'));
+    ok(rolled.usage_log_start === '2026-11-30' && rolled.day === '2026-12-01' && rolled.posts.accounts === 0, 'usage_log_start survives the UTC day roll; daily counters reset');
+    ok((await W.reserveUsageForLog(ENV(kvU), Date.parse('2026-12-01T00:07:00Z'))) === 'RP Wire reserve 2026-12-01 UTC: accounts 0/100 billed posts, keywords 0/200. If usage nears the cap, the issuers move back to the keywords lane first.', 'next UTC day still in the first week: logs the new day\'s counters (0 until that day\'s fetches)');
+    ok((await W.reserveUsageForLog(ENV(kvU), Date.parse('2026-12-07T00:07:00Z'))) === null, 'after the first week reserveUsageForLog is silent');
+    ok((await W.reserveUsageForLog({}, NOW)) === null && (await W.reserveUsageForLog({ WIRE: kvMock() }, NOW)) === null, 'no log without a started window or without KV');
+    ok(noLeak(r, kvU), 'usage log has no token'); }
 
   // source hygiene
   const src = fs.readFileSync(path.join(ROOT, 'worker/src/wire.js'), 'utf8');

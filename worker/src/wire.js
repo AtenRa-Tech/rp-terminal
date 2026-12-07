@@ -1,6 +1,6 @@
 // RP Wire fast lane (supervisor ruling 30 Nov; team vote 30 Nov for split caps, accounts catch-up and the red-workflow alert).
 // Two X API v2 recent searches from the same Worker, output to KV only (nothing feeds the app or the desk yet):
-//   accounts query (the five from: accounts) every 5 minutes, keyword query every 15 minutes.
+//   accounts query (the five from: accounts plus issuers Grayscale, Bitwise, 21shares_us, vaneck_us and Fidelity Digital Assets / DigitalAssets) every 5 minutes, keyword query every 15 minutes.
 // Each query passes since_id (the newest post id seen by that query, kept in KV). First run with no since_id: no backfill,
 // start_time = now - the query's interval, max_results = 10.
 // Accounts lane never skips: when a page comes back with next_token it follows it in the same run until it reaches since_id.
@@ -18,7 +18,8 @@
 
 export const X_SEARCH = "https://api.x.com/2/tweets/search/recent";
 export const QUERY_MAX = 512; // X API recent search query limit, self-serve access (docs.x.com/x-api/posts/search/integrate/build-a-query)
-export const ACCOUNTS = ["swiftcommunity", "chainlink", "Strategy", "saylor", "The_DTCC"];
+export const ACCOUNTS = ["swiftcommunity", "chainlink", "Strategy", "saylor", "The_DTCC",
+  "Grayscale", "Bitwise", "21shares_us", "vaneck_us", "DigitalAssets"];
 export const KEYWORDS = ["Saylor", "MicroStrategy", "$MSTR", "Fed", "FOMC", "Powell", "Chainlink", "$LINK", "CCIP",
   "BlackRock", "iShares", "Grayscale", "Bitwise", "Fidelity", "VanEck", "21Shares", "Franklin", "Invesco", "ARK", "ARKB"];
 export const CONTEXT = ["bitcoin", "BTC", "ETF", "crypto"];
@@ -44,16 +45,42 @@ export const haltKey = (k) => `wire_halt:${k}`;
 export const alertKey = (day) => `wire:alert:${day}`;
 export const ALERT_WORKFLOW = "wire-halt.yml";
 
+// First week of daily reserve-usage logging (supervisor, 7 Dec): starts on the UTC day of the first live wire tick
+// (token configured). For 7 UTC days the hourly tick logs billed posts used per lane against the 100 / 200 caps.
+// Nothing is written under data/; the line goes to the Worker run log (the hourly invocation summary).
+// If usage nears the cap, the issuers move back to the keywords lane first (manual; this only reports the numbers).
+export const USAGE_LOG_DAYS = 7;
+export function addUtcDays(day, n) {
+  return new Date(Date.parse(day + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+}
+export function reserveUsageLine(s) {
+  const a = (s && s.posts && s.posts.accounts) || 0, k = (s && s.posts && s.posts.keywords) || 0;
+  return `RP Wire reserve ${s.day} UTC: accounts ${a}/100 billed posts, keywords ${k}/200. If usage nears the cap, the issuers move back to the keywords lane first.`;
+}
+export function shouldLogReserveUsage(s, day) {
+  const start = s && s.usage_log_start;
+  if (!start || !day) return false;
+  return day >= start && day < addUtcDays(start, USAGE_LOG_DAYS);
+}
+// read-only: the hourly tick must not write KV. Returns the log line during the first week, else null.
+export async function reserveUsageForLog(env, now) {
+  if (!env || !env.WIRE) return null;
+  let s;
+  try { s = rollDay(await env.WIRE.get(STATE_KEY, "json"), now); } catch (e) { return null; }
+  if (!shouldLogReserveUsage(s, utcDay(now))) return null;
+  return reserveUsageLine(s);
+}
+
 export const utcDay = (now) => new Date(now).toISOString().slice(0, 10);
 export const cronToQuery = (cron) => Object.keys(QUERIES).find((k) => QUERIES[k].cron === cron) || null;
 const zero = () => ({ accounts: 0, keywords: 0 });
 
 export function freshState(day) { return { day, posts: zero(), requests: zero(), q: {}, seen: [] }; }
-// roll counters at the UTC day boundary; since_id, back-off and seen ids carry over
+// roll counters at the UTC day boundary; since_id, back-off, seen ids and usage_log_start carry over
 export function rollDay(s, now) {
   const day = utcDay(now);
   if (!s || typeof s !== "object") return freshState(day);
-  const keep = { q: s.q || {}, seen: s.seen || [] };
+  const keep = { q: s.q || {}, seen: s.seen || [], usage_log_start: s.usage_log_start };
   if (s.day !== day || typeof s.posts !== "object" || typeof s.requests !== "object") return { ...freshState(day), ...keep };
   return { day, posts: { ...zero(), ...s.posts }, requests: { ...zero(), ...s.requests }, ...keep };
 }
@@ -135,6 +162,7 @@ export async function wireTick(env, k, deps = {}) {
   const kv = env.WIRE, Q = QUERIES[k];
   let s;
   try { s = rollDay(await kv.get(STATE_KEY, "json"), now); } catch (e) { return done({ ...out, skip: "KV read failed" }); }
+  if (!s.usage_log_start) s.usage_log_start = s.day; // first live tick starts the 7-day reserve-usage log window
   let h = null;
   try { h = await kv.get(haltKey(k), "json"); } catch (e) { h = null; }
   if (h && h.day === s.day) return done({ ...out, skip: `halted today: ${h.reason}` });
