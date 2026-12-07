@@ -132,6 +132,8 @@ jobs:
         run: python3 tests/tetf_checked.py
       - name: Cloudflare Worker refresh timer (blocking; mocked fetch, no network) - fresh/in-progress/stale/batch-due/back-off/heartbeat cases
         run: node tests/tworker.js
+      - name: RP Wire fast lane in the Worker (blocking; mocked X API + KV, no network) - query lengths, 300-post / 384-request caps, since_id, dedupe, 429/5xx back-off, no-token no-op
+        run: node tests/twire.js
       - name: Pages deploy retries exactly once, only on the artifact lookup failure (blocking, static + step-condition walk)
         run: python3 -c 'import yaml' 2>/dev/null || pip install -q pyyaml; python3 tests/tdeploy_retry.py
       - name: Fast publish path selection + no-regress (blocking)

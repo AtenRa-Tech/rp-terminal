@@ -14,6 +14,8 @@
 //   4. heartbeat (optional HEARTBEAT_URL, healthchecks.io style): ping on a clean tick, <url>/fail when any feed is past its shared
 //      freshness limit (same checks as .github/scripts/data_age.py) or the timer itself could not do its job (GitHub API error, bad token).
 // Secrets only from env (GH_TOKEN, HEARTBEAT_URL); neither is ever logged or sent anywhere except its own host.
+// 30 Nov: the same Worker also runs the RP Wire fast lane (src/wire.js) on two extra crons; this hourly tick reports a wire halt as a problem.
+import { wireTick, cronToQuery, activeHalts, reserveUsageForLog } from "./wire.js";
 import { DISPATCH_DERIVS_H, LAST_RUN_MAX_MIN, MACRO_FETCH_LIMIT_H, BATCH_UTC, ONE_PER_HOUR_MIN, ACTIVE, BATCH_MAX_FAILED, BATCH_RETRY_H, FULL_TITLE } from "./limits.js";
 
 const H = 3600000;
@@ -170,6 +172,11 @@ export async function tick(env, deps = {}) {
       } catch (e) { problems.push(`GitHub API error (${String((e && e.message) || e).slice(0, 120)})`); out.skip = "github error"; }
     }
   }
+  // RP Wire fast lane stopped at a daily cap: keep it red until the UTC day ends (the wire-halt.yml dispatch itself is the wire cron's job, once a day)
+  for (const wh of await activeHalts(env, now)) problems.push(`RP Wire fast lane halted today: ${wh.reason}`);
+  // first-week daily reserve usage (read-only): billed posts per lane vs the 100 / 200 caps, into this run's log
+  const reserve = await reserveUsageForLog(env, now);
+  if (reserve) out.reserve = reserve;
   out.problems = problems;
 
   const hb = env.HEARTBEAT_URL;
@@ -181,12 +188,16 @@ export async function tick(env, deps = {}) {
     catch (e) { out.heartbeat = "unreachable"; }
   } else out.heartbeat = "not configured";
 
+  if (out.reserve) log(out.reserve);
   log(JSON.stringify(out));
   return out;
 }
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(tick(env)); },
+  async scheduled(event, env, ctx) {
+    const k = cronToQuery(event && event.cron); // "*/5 * * * *" accounts, "1,16,31,46 * * * *" keywords; anything else is the hourly refresh tick
+    ctx.waitUntil(k ? wireTick(env, k) : tick(env));
+  },
   // no manual trigger over HTTP (workers_dev/preview_urls are off anyway): runs only on the cron
   async fetch() { return new Response("not found", { status: 404 }); },
 };

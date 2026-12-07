@@ -1,5 +1,5 @@
 # Cloudflare Worker: outside timer for "Refresh data" (.github/workflows/data.yml). See worker/README.md.
-# No secrets in this file. GH_TOKEN and HEARTBEAT_URL are set with `wrangler secret put` (README step 4).
+# No secrets in this file. GH_TOKEN, HEARTBEAT_URL and X_BEARER_TOKEN are set with `wrangler secret put` (README step 4).
 name = "rpt-refresh-timer"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -9,10 +9,17 @@ preview_urls = false
 
 [triggers]
 # hourly at minute 7 (UTC). Supervisor ruling 15 Nov: one check an hour, at most one dispatch an hour; GitHub's own :17/:47 crons stay as backup.
-crons = ["7 * * * *"]
+# 30 Nov (supervisor): RP Wire fast lane, src/wire.js. Accounts query every 5 min, keyword query every 15 min (minutes 1, 16, 31, 46).
+# Idle until the X_BEARER_TOKEN secret is set (RP, with the supervisor, never in the room).
+crons = ["7 * * * *", "*/5 * * * *", "1,16,31,46 * * * *"]
 
 [vars]
 REPO = "AtenRa-Tech/rp-terminal"
 WORKFLOW = "data.yml"
 REF = "main"
 SITE_URL = "https://atenra-tech.github.io/rp-terminal/"
+
+# RP Wire fast lane output (KV only; nothing reads it in the app or the desk yet). Namespace RPT_WIRE, created by the supervisor 30 Nov.
+[[kv_namespaces]]
+binding = "WIRE"
+id = "8858cc7027874daba9cf614521718a90"

@@ -161,6 +161,12 @@ function mock(w) {
   r = await run(world(), { ...ENV, HEARTBEAT_URL: undefined });
   ok(hb(r.calls).length === 0 && r.out.heartbeat === 'not configured', 'no HEARTBEAT_URL: no ping, no crash');
 
+  // 30 Nov: RP Wire fast lane halted today -> the hourly tick reports it (heartbeat /fail) until the UTC day ends; other days ignored
+  { const kvh = (h) => ({ get: async (k) => (k === 'wire_halt:accounts' ? h : null), put: async () => { throw new Error('hourly tick must not write KV'); } });
+    r = await run(world(), { ...ENV, WIRE: kvh({ day: '2026-11-17', reason: 'accounts billed-post share reached (100 of 100)' }) });
+    ok(posts(r.calls).length === 0 && hb(r.calls)[0].url.endsWith('/fail') && /RP Wire fast lane halted today: accounts billed-post share reached/.test(hb(r.calls)[0].body), 'wire halt today: hourly heartbeat /fail with the halt reason', r.out);
+    r = await run(world(), { ...ENV, WIRE: kvh({ day: '2026-11-16', reason: 'old' }) });
+    ok(hb(r.calls)[0].url === HB && r.out.problems.length === 0, 'wire halt from an earlier UTC day: ignored (clean ping)', r.out); }
   // failures of the timer itself
   r = await run(world({ derivs: derivs(3.1, 2.1), runs: runs(), ghStatus: 401 }));
   ok(posts(r.calls).length === 0 && hb(r.calls)[0].url.endsWith('/fail') && /GitHub API read failed \(HTTP 401\)/.test(hb(r.calls)[0].body) && noLeak(r), 'GitHub 401 (expired/wrong token): no dispatch, heartbeat /fail, token not leaked', r.out);
@@ -183,8 +189,8 @@ function mock(w) {
 
   // wrangler.toml: cron 7 * * * *, no secrets in the file
   const wt = fs.readFileSync(path.join(ROOT, 'worker/wrangler.toml'), 'utf8');
-  ok(/^crons = \["7 \* \* \* \*"\]$/m.test(wt), 'wrangler.toml: cron trigger hourly at minute 7');
-  ok(!/^\s*(GH_TOKEN|HEARTBEAT_URL)\s*=/m.test(wt) && !/github_pat_|ghp_|hc-ping\.com\//.test(wt + fs.readFileSync(path.join(ROOT, 'worker/src/index.js'), 'utf8')), 'no token or heartbeat URL in wrangler.toml or the code');
+  ok(/^crons = \["7 \* \* \* \*", "\*\/5 \* \* \* \*", "1,16,31,46 \* \* \* \*"\]$/m.test(wt), 'wrangler.toml: cron triggers hourly at minute 7 + RP Wire fast lane (5 min, 15 min)');
+  ok(!/^\s*(GH_TOKEN|HEARTBEAT_URL|X_BEARER_TOKEN)\s*=/m.test(wt) && !/github_pat_|ghp_|hc-ping\.com\//.test(wt + fs.readFileSync(path.join(ROOT, 'worker/src/index.js'), 'utf8')), 'no token or heartbeat URL in wrangler.toml or the code');
   { const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'worker/package.json'), 'utf8')); ok(!pj.dependencies && !pj.devDependencies && pj.type === 'module', 'worker has no npm dependencies (plain ES module)'); }
 
   // parity with the Python the room already trusts
