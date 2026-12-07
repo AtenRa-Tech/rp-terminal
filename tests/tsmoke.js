@@ -8,7 +8,11 @@ const getRetry=async(get,u,tries=3,wait=8000)=>{let r={ok:false,status:0};for(le
 // 11 Nov: no-India guard. Pages sometimes answers a missing file with 503 before 404, so only content (any 2xx) fails; a 5xx or a network
 // error is retried via getRetry (3 retries = 4 attempts, 1.5s wait); anything that never returns 2xx is absent.
 const absent=async(get,u,tries=3,wait=1500)=>{const r=await getRetry(get,u,tries+1,wait),st=r.status||0;return{absent:!(st>=200&&st<300),status:st}};
-module.exports={MONTHLY_DAYS,H10_DAYS,monthlyOk,absent,getRetry};
+// TEMPORARY (7 Dec, interim): FRED lags H.10 for these three; a stale one warns but does not fail the smoke (a fail rolls back when macro.json changed). TODO: remove when the H.10 fallback lands.
+const FX_NONBLOCKING_TEMP=['DEXUSEU','DEXJPUS','DEXCHUS'];
+// 'ok' inside the H.10 limit; 'warn' = stale but one of the 3 temporary series (printed, does not fail); 'fail' = stale and strict (DTWEXBGS and every other series)
+const fxVerdict=(id,ageDays)=>ageDays<=H10_DAYS?'ok':FX_NONBLOCKING_TEMP.includes(id)?'warn':'fail';
+module.exports={MONTHLY_DAYS,H10_DAYS,monthlyOk,absent,getRetry,FX_NONBLOCKING_TEMP,fxVerdict};
 const F=[];const ok=(c,n,x)=>{console.log((c?'PASS ':'FAIL ')+n+(x!==undefined&&!c?' :: '+JSON.stringify(x).slice(0,400):''));if(!c)F.push(n)};
 // bizDays = NYSE trading days after the observation date, up to and including today (UTC): ONE calendar shared/nyse.js (also inlined in index.html for the ETF line, Python twin scripts/nyse.py for the stale alarm).
 // etfFresh: each fund (btc, eth) is judged on its own last complete day; pass only if EVERY fund is <= 2 NYSE trading days (the older date decides). Same rule as runs_log.py / data_age.py.
@@ -29,7 +33,7 @@ if(require.main===module)(async()=>{
  if(J.etf){const f=etfFresh(J.etf);ok(f.pass,'etf.json each fund last complete day within 2 NYSE trading days',f)}
  if(J.macro){const S=J.macro.series,age=id=>S[id]?(now-Date.parse(S[id].last_date+'T00:00:00Z'))/DAY:Infinity,lim={daily:['DGS10','DGS2','DFII10','T10Y2Y'],fx:['DEXUSEU','DEXJPUS','DEXCHUS','DTWEXBGS'],weekly:['WALCL','WDTGAL','WTREGEN'],monthly:['M2SL']};
   /* daily Fed series are checked in-page below with the app's FEDD limit and usBizDays (one shared limit) */
-  /* H.10 FX: daily values published weekly (Monday ~21:15 UTC, through the prior Friday; Tuesday after a Monday holiday), so a Friday value is legitimately up to ~11 days old just before the next release */lim.fx.forEach(id=>ok(age(id)<=H10_DAYS,`macro ${id} within ${H10_DAYS} days (H.10 weekly release)`,S[id]?.last_date));lim.weekly.forEach(id=>ok(age(id)<=12,`macro ${id} within 12 days`,S[id]?.last_date));
+  /* H.10 FX: daily values published weekly (Monday ~21:15 UTC, through the prior Friday; Tuesday after a Monday holiday), so a Friday value is legitimately up to ~11 days old just before the next release */lim.fx.forEach(id=>{const v=fxVerdict(id,age(id));if(v==='warn')console.log(`WARN macro ${id} past ${H10_DAYS} days (last ${S[id]?.last_date}); TEMPORARILY non-blocking (FRED lag, H.10 fallback pending)`);else ok(v==='ok',`macro ${id} within ${H10_DAYS} days (H.10 weekly release)`,S[id]?.last_date)});lim.weekly.forEach(id=>ok(age(id)<=12,`macro ${id} within 12 days`,S[id]?.last_date));
   {const f=sp500Fresh(S.SP500&&S.SP500.last_date);ok(f.ok,`macro SP500 within ${SP500_DAYS} NYSE trading days`,f)}
   lim.monthly.forEach(id=>ok(monthlyOk(age(id)),`macro ${id} within ${MONTHLY_DAYS} days of month start`,S[id]?.last_date))}
  const b=await require('../qa/_launch.js').launchRetry(o=>p.launch(o),{executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});/* 24 Nov: one launch retry, longer timeout (run 44847233870) */const pg=await b.newPage();await pg.setViewport({width:412,height:915});

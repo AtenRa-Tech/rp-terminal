@@ -12,7 +12,7 @@ function derivs(oiH, basisH) { const a = { oi_t: NOW - oiH * H, basis_t: NOW - b
 function runs(o = {}) {
   const f = (h, lim) => ({ t: iso(NOW - h * H), lim_h: lim, ok: h <= lim });
   return { last_run: iso(NOW - (o.lastRunMin ?? 50) * 60000), runs: [{ feeds: { 'BTC oi': f(o.oi ?? 3.1, 5), 'BTC basis': f(2.1, 5), 'BTC funding': f(o.funding ?? 7.1, 12), 'ETH oi': f(o.oi ?? 3.1, 5), 'ETH basis': f(2.1, 5), 'ETH funding': f(7.1, 12) } }],
-    market: { updated: iso(NOW - (o.market ?? 0.2) * H), limit_h: 3 }, macro: { DGS10: { ok: true }, ...(o.macroBad ? { DEXUSEU: { ok: false, limit: '14 days (daily)' } } : {}) },
+    market: { updated: iso(NOW - (o.market ?? 0.2) * H), limit_h: 3 }, macro: { DGS10: { ok: true }, ...(o.macroBad ? { M2SL: { ok: false, limit: '100 days (monthly)' } } : {}), ...(o.fxLag ? { DEXUSEU: { ok: false, limit: '14 days (daily)' }, DEXJPUS: { ok: false, limit: '14 days (daily)' }, DEXCHUS: { ok: false, limit: '14 days (daily)' } } : {}) },
     macro_checked: { checked_at: iso(NOW - (o.macroChecked ?? 14.5) * H) } };
 }
 const today0025 = iso(Date.UTC(2026, 10, 17, 0, 25)), yday0025 = iso(Date.UTC(2026, 10, 16, 0, 25));
@@ -153,7 +153,10 @@ function mock(w) {
   r = await run(world({ runs: runs({ oi: 2.1, market: 3.4 }) }));
   ok(hb(r.calls)[0].url.endsWith('/fail') && /market: 3\.4h old > limit 3h/.test(hb(r.calls)[0].body), 'heartbeat: market 3.4h > 3h -> /fail');
   r = await run(world({ runs: runs({ oi: 2.1, macroBad: true }) }));
-  ok(hb(r.calls)[0].url.endsWith('/fail') && /macro DEXUSEU/.test(hb(r.calls)[0].body), 'heartbeat: macro series past its limit -> /fail');
+  ok(hb(r.calls)[0].url.endsWith('/fail') && /macro M2SL/.test(hb(r.calls)[0].body), 'heartbeat: macro series past its limit -> /fail');
+  // 7 Dec TEMPORARY interim (remove with the H.10 fallback PR): FRED lag on DEXUSEU/DEXJPUS/DEXCHUS is a warning only, not a heartbeat fail
+  r = await run(world({ runs: runs({ oi: 2.1, fxLag: true }) }));
+  ok(!hb(r.calls)[0].url.endsWith('/fail') && posts(r.calls).length === 0, 'heartbeat: FX series (FRED lag) past their limit -> no /fail, no extra dispatch', hb(r.calls)[0]);
   r = await run(world({ runs: runs({ oi: 2.1, lastRunMin: 95 }) }));
   ok(hb(r.calls)[0].url.endsWith('/fail') && /last_run .* 95 min old/.test(hb(r.calls)[0].body), 'heartbeat: last_run 95 min > 90 -> /fail');
   r = await run(world({ runs: runs({ oi: 2.1 }) }), { ...ENV, HEARTBEAT_URL: HB + '/' });

@@ -27,6 +27,10 @@ def fmt_age_h(h, lim):
         return f"{s2}h"
     return f"{s}h"
 LAST_RUN_MAX_MIN = 90
+# TEMPORARY (7 Dec, interim PR): FRED stopped publishing DEXUSEU/DEXJPUS/DEXCHUS on 2026-11-23 while the Fed's own H.10 release is current.
+# These three still show the stale warning (here as ::warning, and stale in the app) but must not fail the alarm, which would stop the hourly refresh and dispatch.
+# TODO: remove when the H.10 fallback lands (branch fix/fx-h10-fallback). Twins: worker/src/index.js FX_NONBLOCKING_TEMP, tests/tsmoke.js FX_NONBLOCKING_TEMP (tests/tfxnonblock.py asserts all three match).
+FX_NONBLOCKING_TEMP = ('DEXUSEU', 'DEXJPUS', 'DEXCHUS')
 NYSED = ('SP500',)  # = scripts/runs_log.py NYSED (tests/tsp500.py asserts both); judged in NYSE trading days, recomputed against now
 NYSED_LIM = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'shared', 'freshness.json')))['sp500_trading_days']
 def n_days(n, kind):
@@ -68,7 +72,11 @@ def check(d, now):
             bd = nyse.biz_days(v['last_date'], now.timestamp() * 1000)
             if bd > NYSED_LIM: bad.append(f'macro {s}: past its limit ({n_days(bd, "NYSE trading")} old, last value {v["last_date"]}; limit {n_days(NYSED_LIM, "NYSE trading")})')
             continue
-        if isinstance(v, dict) and v.get('ok') is False: bad.append(f'macro {s}: past its limit ({v.get("limit")})')
+        if isinstance(v, dict) and v.get('ok') is False:
+            if s in FX_NONBLOCKING_TEMP:
+                print(f'::warning title=Live data age::macro {s}: past its limit ({v.get("limit")}), last value {v.get("last_date")}; TEMPORARILY non-blocking (FRED lag, H.10 fallback pending), not failing the alarm')
+                continue
+            bad.append(f'macro {s}: past its limit ({v.get("limit")})')
     mc = d.get('macro_checked')
     if mc is None:
         # rollout (16 Oct): macro_checked is new. Missing = warning for 24h after the first main commit that wrote checked_at, then a failure.
