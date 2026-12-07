@@ -26,10 +26,10 @@ echo "== tetf_pending (py)"; python3 tetf_pending.py || { echo '!! tetf_pending 
 echo "== tsp500 (py)"; python3 tsp500.py || { echo '!! tsp500 failed'; bad=1; }
 # 25 Nov: macro re-fetched by any run once data/macro.json checked_at is >= 6h old
 echo "== tmacro_cadence (py)"; python3 tmacro_cadence.py || { echo '!! tmacro_cadence failed'; bad=1; }
-# 7 Dec TEMPORARY interim: DEXUSEU/DEXJPUS/DEXCHUS stale warns but does not block the alarm/Worker/smoke (removed by the H.10 fallback PR)
-echo "== tfxnonblock (py)"; python3 tfxnonblock.py || { echo '!! tfxnonblock failed'; bad=1; }
-# BACKSTOP: fails from 2026-12-21 UTC while the FX exemption above is still in the code (removed together with it by the H.10 fallback PR)
-echo "== tfxexpiry (py)"; python3 tfxexpiry.py || { echo '!! tfxexpiry failed'; bad=1; }
+# 7 Dec: DEXUSEU/DEXJPUS/DEXCHUS fall back to the Fed's H.10 pages whenever H.10 has a newer day than FRED (page fetched only when FRED is > 1 day old); 14-day alarm unchanged
+echo "== tfxh10 (py)"; python3 tfxh10.py || { echo '!! tfxh10 failed'; bad=1; }
+# fails from 2027-03-01 UTC until the H.10 hist pages are re-checked (the Fed retires the DDP packages 31 Mar 2027)
+echo "== tfxh10_expiry (py)"; python3 tfxh10_expiry.py || { echo '!! tfxh10_expiry failed'; bad=1; }
 echo "== tetfstale"; out=$(timeout 1200 node -r ./freeze/preload.js tetfstale.js 2>&1); rc=$?; echo "$out" | tail -n 40
 if [ $rc -ne 0 ] || echo "$out" | grep -qE '^FAIL |FAILS: [1-9]'; then echo "!! tetfstale failed (rc=$rc)"; bad=1; fi
 exit $bad
