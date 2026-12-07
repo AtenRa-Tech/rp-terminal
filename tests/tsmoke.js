@@ -8,7 +8,7 @@ const getRetry=async(get,u,tries=3,wait=8000)=>{let r={ok:false,status:0};for(le
 // 11 Nov: no-India guard. Pages sometimes answers a missing file with 503 before 404, so only content (any 2xx) fails; a 5xx or a network
 // error is retried via getRetry (3 retries = 4 attempts, 1.5s wait); anything that never returns 2xx is absent.
 const absent=async(get,u,tries=3,wait=1500)=>{const r=await getRetry(get,u,tries+1,wait),st=r.status||0;return{absent:!(st>=200&&st<300),status:st}};
-// TEMPORARY (7 Dec, interim): FRED lags H.10 for these three; a stale one warns but does not fail the smoke (a fail rolls back when macro.json changed). TODO: remove when the H.10 fallback lands.
+// TEMPORARY (7 Dec, interim): FRED lags H.10 for these three; a stale one warns but does not fail the smoke (a fail rolls back when macro.json changed). TODO: remove when the H.10 fallback lands (tests/tfxexpiry.py fails from 2026-12-21 UTC while this is still here).
 const FX_NONBLOCKING_TEMP=['DEXUSEU','DEXJPUS','DEXCHUS'];
 // 'ok' inside the H.10 limit; 'warn' = stale but one of the 3 temporary series (printed, does not fail); 'fail' = stale and strict (DTWEXBGS and every other series)
 const fxVerdict=(id,ageDays)=>ageDays<=H10_DAYS?'ok':FX_NONBLOCKING_TEMP.includes(id)?'warn':'fail';
