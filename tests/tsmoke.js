@@ -5,10 +5,13 @@ const MONTHLY_DAYS=require('../shared/freshness.json').monthly_days,H10_DAYS=req
 // 30 Nov: every served-file fetch retries 5xx and network errors (3 tries, 8s wait). 2xx and 4xx return at once.
 // Pages returned a one-off 503 for data/market.json in run 46379074746 and tripped a needless rollback. get(u) -> {status,ok} (throws on network error).
 const getRetry=async(get,u,tries=3,wait=8000)=>{let r={ok:false,status:0};for(let i=0;i<tries;i++){try{r=await get(u);if(r.status&&r.status<500)return r}catch(e){r={ok:false,status:0}}if(i<tries-1&&wait)await new Promise(res=>setTimeout(res,wait))}return r};
+// 7 Dec: pg.goto on index.html retries 5xx and navigation/network errors (3 tries, 8s wait). 2xx continues; 4xx fails at once (no retry).
+// goto(u) -> Response-like {status()} or {status}, or throws. After 3 failed 5xx/network tries, the last error is thrown (or a 5xx response is returned for the caller to fail).
+const gotoRetry=async(goto,u,tries=3,wait=8000)=>{let last=null,err=null;for(let i=0;i<tries;i++){err=null;try{last=await goto(u);const st=last&&(typeof last.status==='function'?last.status():last.status);if(st&&st<500)return last}catch(e){err=e;last=null}if(i<tries-1&&wait)await new Promise(res=>setTimeout(res,wait))}if(err)throw err;return last};
 // 11 Nov: no-India guard. Pages sometimes answers a missing file with 503 before 404, so only content (any 2xx) fails; a 5xx or a network
 // error is retried via getRetry (3 retries = 4 attempts, 1.5s wait); anything that never returns 2xx is absent.
 const absent=async(get,u,tries=3,wait=1500)=>{const r=await getRetry(get,u,tries+1,wait),st=r.status||0;return{absent:!(st>=200&&st<300),status:st}};
-module.exports={MONTHLY_DAYS,H10_DAYS,monthlyOk,absent,getRetry};
+module.exports={MONTHLY_DAYS,H10_DAYS,monthlyOk,absent,getRetry,gotoRetry};
 const F=[];const ok=(c,n,x)=>{console.log((c?'PASS ':'FAIL ')+n+(x!==undefined&&!c?' :: '+JSON.stringify(x).slice(0,400):''));if(!c)F.push(n)};
 // bizDays = NYSE trading days after the observation date, up to and including today (UTC): ONE calendar shared/nyse.js (also inlined in index.html for the ETF line, Python twin scripts/nyse.py for the stale alarm).
 // etfFresh: each fund (btc, eth) is judged on its own last complete day; pass only if EVERY fund is <= 2 NYSE trading days (the older date decides). Same rule as runs_log.py / data_age.py.
@@ -34,7 +37,8 @@ if(require.main===module)(async()=>{
   lim.monthly.forEach(id=>ok(monthlyOk(age(id)),`macro ${id} within ${MONTHLY_DAYS} days of month start`,S[id]?.last_date))}
  const b=await require('../qa/_launch.js').launchRetry(o=>p.launch(o),{executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});/* 24 Nov: one launch retry, longer timeout (run 44847233870) */const pg=await b.newPage();await pg.setViewport({width:412,height:915});
  const errs=[];pg.on('pageerror',e=>errs.push('pageerror '+e.message));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR|CORS|status of 4\d\d|status of 5\d\d/.test(m.text()))errs.push('console '+m.text())});
- await pg.goto(URL+'?v='+now,{waitUntil:'domcontentloaded',timeout:60000});await new Promise(r=>setTimeout(r,8000));
+ const gr=await gotoRetry(u=>pg.goto(u,{waitUntil:'domcontentloaded',timeout:60000}),URL+'?v='+now);const gst=gr&&(typeof gr.status==='function'?gr.status():gr.status);ok(gst&&gst>=200&&gst<300,`index.html loaded (${gst||0})`,gst);if(!(gst&&gst>=200&&gst<300)){await b.close();writeOut(F,RAW);console.log('\nSMOKE FAILS:',F.length,JSON.stringify(F));process.exit(1)}
+ await new Promise(r=>setTimeout(r,8000));
  for(const t of ['today','markets','chart','signals','macro','news','studio']){await pg.evaluate(t=>tab(t),t);await new Promise(r=>setTimeout(r,t==='signals'||t==='macro'?12000:5000));
   const r=await pg.evaluate(t=>{const s=document.getElementById('s-'+t);return s?{vis:s.classList.contains('on'),len:s.innerText.trim().length}:null},t);ok(r&&r.vis&&r.len>40,`tab ${t} renders`,r)}
  const fed=await pg.evaluate(()=>{const T=x=>Date.parse(x);if(typeof usBizDays!=='function'||!window.FEDD&&typeof FEDD==='undefined')return{err:'app lacks FEDD/usBizDays'};
