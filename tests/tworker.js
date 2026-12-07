@@ -162,9 +162,9 @@ function mock(w) {
   ok(hb(r.calls).length === 0 && r.out.heartbeat === 'not configured', 'no HEARTBEAT_URL: no ping, no crash');
 
   // 30 Nov: RP Wire fast lane halted today -> the hourly tick reports it (heartbeat /fail) until the UTC day ends; other days ignored
-  { const kvh = (h) => ({ get: async (k) => (k === 'wire_halt' ? h : null), put: async () => { throw new Error('hourly tick must not write KV'); } });
-    r = await run(world(), { ...ENV, WIRE: kvh({ day: '2026-11-17', reason: 'daily billed-post cap reached (300/300)' }) });
-    ok(posts(r.calls).length === 0 && hb(r.calls)[0].url.endsWith('/fail') && /RP Wire fast lane halted today: daily billed-post cap reached/.test(hb(r.calls)[0].body), 'wire halt today: hourly heartbeat /fail with the halt reason', r.out);
+  { const kvh = (h) => ({ get: async (k) => (k === 'wire_halt:accounts' ? h : null), put: async () => { throw new Error('hourly tick must not write KV'); } });
+    r = await run(world(), { ...ENV, WIRE: kvh({ day: '2026-11-17', reason: 'accounts billed-post share reached (100 of 100)' }) });
+    ok(posts(r.calls).length === 0 && hb(r.calls)[0].url.endsWith('/fail') && /RP Wire fast lane halted today: accounts billed-post share reached/.test(hb(r.calls)[0].body), 'wire halt today: hourly heartbeat /fail with the halt reason', r.out);
     r = await run(world(), { ...ENV, WIRE: kvh({ day: '2026-11-16', reason: 'old' }) });
     ok(hb(r.calls)[0].url === HB && r.out.problems.length === 0, 'wire halt from an earlier UTC day: ignored (clean ping)', r.out); }
   // failures of the timer itself

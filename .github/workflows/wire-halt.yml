@@ -1,0 +1,29 @@
+# RP Wire fast lane red alert (team vote 30 Nov, option B). Started ONLY by the Cloudflare Worker (worker/src/wire.js) with
+# workflow_dispatch, at most once per UTC day, when a lane hits its daily cap or X refuses the token (401/403).
+# It does nothing but print the reason and fail, so the run is red and the supervisor's red-run watch tells the room.
+# Never runs on push, pull_request or a schedule: CI cannot trigger it. No checkout, no secrets, no permissions.
+name: RP Wire halt
+run-name: "RP Wire HALT: ${{ inputs.reason }}"
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why the fast lane stopped (written by the Worker)"
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: wire-halt
+  cancel-in-progress: false
+jobs:
+  wire-halt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: RP Wire fast lane halted (red on purpose)
+        env:
+          REASON: ${{ inputs.reason }}
+        run: |
+          echo "::error title=RP Wire fast lane halted::${REASON}"
+          echo "RP Wire fast lane halted: ${REASON}"
+          exit 1
