@@ -3,6 +3,7 @@
 
 Sources
   FRED public CSV  https://fred.stlouisfed.org/graph/fredgraph.csv?id=SERIES
+  Fed H.10 pages   https://www.federalreserve.gov/releases/h10/hist/dat00_{eu,ja,ch}.htm  (fallback for DEXUSEU / DEXJPUS / DEXCHUS only, see h10_fx)
   ECB Data Portal  euro area M2 (BSI.M.U2.Y.V.M20.X.1.U2.2300.Z01.E)
   Bank of Japan    stat-search API, MD02 / MAM1NAM2M2MO (M2 average outstanding)
   PBoC             pbc.gov.cn yearly "Money Supply" (货币供应量) tables
@@ -77,6 +78,73 @@ def fred(sid):
     if not pts:
         raise ValueError("no observations")
     return pts
+
+
+# ---- H.10 fallback for the three daily FX series (7 Dec 2026) --------------------------------------------------------------------------
+# FRED stopped updating DEXUSEU / DEXJPUS / DEXCHUS on 2026-11-23 while the Fed's own H.10 release of 30 Nov already had 23-27 Nov. FRED's
+# series ARE the H.10 values, so when FRED's latest observation is more than H10_LAG_DAYS behind the latest H.10 observation we take the newer
+# days straight from the Fed and say so in the series metadata (value_sources / latest_source). The 14-day stale alarm (shared/freshness.json
+# h10_days) is untouched: it still fires if BOTH sources stop.
+# Source: the H.10 release pages (historical rates, one page per currency, full daily history, updated with every Monday release). NOT the Data
+# Download Program: its DDP datadownload/Output.aspx CSV and FRB_h10_xml.zip carried ND for 24-27 Nov on 7 Dec (they lag the release itself),
+# and the Fed retires the DDP preformatted packages on 31 Mar 2027 (DDP pages removed 1 Jul 2027). KNOWN EXPIRY: if the release pages ever move,
+# the fallback logs "H.10 fallback failed" and the series simply stays on FRED (the stale alarm then does its job); no custom DDP endpoint is used.
+H10_LAG_DAYS = 7
+H10_BASE = "https://www.federalreserve.gov/releases/h10/hist/dat00_{}.htm"
+H10_PAGES = {"DEXUSEU": ("eu", "Euro"), "DEXJPUS": ("ja", "Yen"), "DEXCHUS": ("ch", "Renminbi")}  # page code, word in the page's table title
+_H10_ROW = re.compile(r'<th[^>]*>\s*(\d{1,2}-[A-Za-z]{3}-\d{2})\s*</th>\s*<td[^>]*>\s*([0-9.]+|ND)\s*</td>')
+
+
+def parse_h10_hist(html, word=None):
+    """H.10 'Historical Rates' page -> [[YYYY-MM-DD, value], ...] ascending, ND (no data) days dropped. Raises on an unexpected page."""
+    m = re.search(r'title="Historical Rates for the ([^"]*)"', html)
+    if word and not (m and word.lower() in m.group(1).lower()):
+        raise ValueError(f"H.10 page is not the {word} table ({m.group(1).strip() if m else 'no table title'})")
+    pts = []
+    for d, v in _H10_ROW.findall(html):
+        if v == "ND":
+            continue
+        pts.append([dt.datetime.strptime(d.title(), "%d-%b-%y").strftime("%Y-%m-%d"), float(v)])
+    if len(pts) < 1000 or any(a[0] >= b[0] for a, b in zip(pts, pts[1:])):
+        raise ValueError(f"H.10 page parsed to {len(pts)} rows or is not ascending")
+    return pts
+
+
+def h10_merge(fred_pts, h10_pts, lag_days=H10_LAG_DAYS):
+    """(points, value_sources). Uses H.10 only when its newest observation is more than lag_days after FRED's newest; then FRED's points are kept
+    and H.10's newer days are appended. The overlap (>= 3 shared days, last 20) must agree to 0.1% or the page is rejected (wrong series/units)."""
+    f_last, h_last = fred_pts[-1][0], h10_pts[-1][0]
+    vs = {"fred": {"through": f_last}}
+    lag = (dt.date.fromisoformat(h_last) - dt.date.fromisoformat(f_last)).days
+    if lag <= lag_days:
+        return fred_pts, vs
+    fd = dict(fred_pts); hd = dict(h10_pts)
+    common = sorted(set(fd) & set(hd))[-20:]
+    if len(common) < 3 or any(abs(fd[d] - hd[d]) > 0.001 * abs(fd[d]) for d in common):
+        raise ValueError("H.10 overlap with FRED does not match; not used")
+    new = [p for p in h10_pts if p[0] > f_last]
+    vs["h10"] = {"from": new[0][0], "through": new[-1][0]}
+    return fred_pts + new, vs
+
+
+def h10_fx(sid, fred_pts, fetch=None):
+    """Points + metadata for one FX series: FRED, plus the Fed's H.10 days when FRED lags it by more than H10_LAG_DAYS. Never raises: an H.10
+    problem leaves FRED as is (and is printed as a warning). The page is only fetched when FRED is already > H10_LAG_DAYS old by the calendar."""
+    fetch = fetch or get
+    meta = {"latest_source": "fred", "value_sources": {"fred": {"through": fred_pts[-1][0]}}}
+    if (TODAY - dt.date.fromisoformat(fred_pts[-1][0])).days <= H10_LAG_DAYS:
+        return fred_pts, meta
+    code, word = H10_PAGES[sid]
+    try:
+        h10 = parse_h10_hist(fetch(H10_BASE.format(code)).decode("utf-8", "replace"), word)
+        pts, vs = h10_merge(fred_pts, h10)
+    except Exception as e:  # noqa
+        print(f"WARNING H.10 fallback failed for {sid}: {e}; staying on FRED (last {fred_pts[-1][0]})", file=sys.stderr)
+        return fred_pts, dict(meta, h10_error=str(e)[:160])
+    if "h10" in vs:
+        print(f"{sid}: FRED stops at {vs['fred']['through']}, Fed H.10 has {vs['h10']['from']}..{vs['h10']['through']}: using H.10 for those days")
+        return pts, {"latest_source": "h10", "value_sources": vs}
+    return fred_pts, {"latest_source": "fred", "value_sources": vs}
 
 
 def ecb_m2():
@@ -211,17 +279,25 @@ def main():
             series[sid] = s
         print(f"FAILED {sid}: {err}", file=sys.stderr)
 
-    def put(sid, title, units, freq, source, pts, start):
+    def put(sid, title, units, freq, source, pts, start, meta=None):
         p = [x for x in pts if x[0] >= start]
         series[sid] = {"title": title, "units": units, "freq": freq, "source": source,
                        "last_date": pts[-1][0], "points": p}
+        if meta:
+            series[sid].update(meta)
 
     for sid, (title, units, freq) in FRED.items():
         try:
             pts = fred(sid)
+            meta, src = None, f"FRED {sid}"
+            if sid in H10_PAGES:  # 7 Dec: Fed H.10 fills in when FRED lags it by more than 7 days; each series records where its values came from
+                pts, meta = h10_fx(sid, pts)
+                if meta["latest_source"] == "h10":
+                    vs = meta["value_sources"]
+                    src = f"Fed H.10 from {vs['h10']['from']} (FRED {sid} through {vs['fred']['through']})"
             full[sid] = pts
             # full history for every FRED series (daily ones too), so rarity scans see the real record
-            put(sid, title, units, freq, f"FRED {sid}", pts, "")
+            put(sid, title, units, freq, src, pts, "", meta)
         except Exception as e:
             keep_prev(sid, e)
 
@@ -250,7 +326,7 @@ def main():
         if sid in full:
             pts = monthly_avg(full[sid])
             put(mid, title, units, "Monthly (avg of daily, complete months)",
-                f"Computed from FRED {sid}", pts, MONTHLY_START)
+                f"Computed from {series[sid]['source']}" if series.get(sid, {}).get("latest_source") == "h10" else f"Computed from FRED {sid}", pts, MONTHLY_START)
         elif mid in pser:
             series[mid] = dict(pser[mid], stale_copy=True)
 

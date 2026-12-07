@@ -11,6 +11,13 @@ https://atenra-tech.github.io/rp-terminal/
 | `data/etf.json` | every 6h | US spot BTC & ETH ETF daily net flows (US$m) from Farside, total and per fund (tickers mapped from Farside's header row) |
 | `data/calendar.json` | static | FOMC / CPI / jobs dates in UTC with sources and verification status |
 
+**FX source (7 Dec 2026).** `DEXUSEU`, `DEXJPUS` and `DEXCHUS` come from FRED. When FRED's latest observation is more than 7 days behind the Fed's own
+H.10 release (FRED stopped at 2026-11-23 while H.10 had 23-27 Nov), `scripts/fetch_macro.py` takes the newer days from the H.10 historical-rates pages
+(`federalreserve.gov/releases/h10/hist/dat00_{eu,ja,ch}.htm`) and records the source per series in `data/macro.json`: `latest_source` (`fred` or `h10`) and
+`value_sources` (`fred.through`, `h10.from`, `h10.through`). The 14-day stale alarm (`shared/freshness.json` `h10_days`) is unchanged, so it still fires if both stop.
+Known expiry: the Fed retires the Data Download Program preformatted packages on 31 Mar 2027 (DDP pages removed 1 Jul 2027). The fallback does not use the DDP
+(its CSV/XML lagged the release itself on 7 Dec), only the release pages; if those ever move the fallback logs a warning and the series stays on FRED.
+
 Every file has a top-level `updated` (ISO UTC) plus `last_date` per dataset so the app can flag stale data.
 
 Fetch from the Pages origin: `./data/macro.json` (same-origin).
