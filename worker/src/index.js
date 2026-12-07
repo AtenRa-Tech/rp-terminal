@@ -72,7 +72,7 @@ export function batchDue(checked, now) {
 // Never light_checked_at: a light ETF re-fetch must leave the batch due.
 export const checkedAt = (j) => (j && j.checked_at) || null;
 
-// TEMPORARY (7 Dec, interim): FRED lags the Fed's H.10 for these three; still reported as warnings, never a problem (no heartbeat fail). TODO: remove when the H.10 fallback lands.
+// TEMPORARY (7 Dec, interim): FRED lags the Fed's H.10 for these three; still reported as warnings, never a problem (no heartbeat fail). TODO: remove when the H.10 fallback lands (tests/tfxexpiry.py fails from 2026-12-21 UTC while this is still here).
 // Twins: .github/scripts/data_age.py FX_NONBLOCKING_TEMP, tests/tsmoke.js FX_NONBLOCKING_TEMP.
 export const FX_NONBLOCKING_TEMP = ["DEXUSEU", "DEXJPUS", "DEXCHUS"];
 // port of .github/scripts/data_age.py check(): every problem that makes the live stale alarm fail
