@@ -203,6 +203,9 @@ export function applyFound(blob0, found, now) {
       have.add(id);
       const undatedBaseline = baseline && it.published == null;
       const old = it.published != null && it.published < cutoff;
+      // older than the retention window: never stored and never remembered (it would be rejected again for free), so a source's backlog costs no write;
+      // except a DTCC release, whose date costs an article fetch to learn, which is remembered once so it is not fetched on every poll
+      if (old && !it.needsDate) continue;
       if (undatedBaseline || old) { blob.seen.push(id); changed = true; continue; }
       const published = it.published != null ? it.published : now;
       const item = { id, title: it.title, source: src.name, source_id: src.id, url: it.url, published: iso(published), precision: it.precision,

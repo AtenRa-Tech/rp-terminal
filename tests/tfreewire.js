@@ -78,13 +78,13 @@ function mockFetch(world = {}) {
   const src = (id) => F.SOURCES.find((s) => s.id === id);
   const foundMstr = mstr.map((it) => ({ src: src('edgar-mstr'), it }));
   let a = F.applyFound(null, foundMstr, NOW);
-  ok(a.changed && a.added.length === 1 && a.blob.items.length === 1 && a.blob.seen.length === 3, 'applyFound: the one 8-K inside the 7-day window is stored; the two older ones are only remembered', a.added.length);
+  ok(a.changed && a.added.length === 1 && a.blob.items.length === 1 && a.blob.seen.length === 1, 'applyFound: the one 8-K inside the 7-day window is stored; the two older ones are ignored (no state change for backlog)', a.added.length);
   ok(a.added.length === 1 && a.added.every((i) => i.primary === true && i.topic === 'btc' && i.source === 'SEC EDGAR (Strategy)' && /^https:\/\/www\.sec\.gov\/Archives\//.test(i.url) && /Z$/.test(i.published) && i.first_seen === '2026-12-10T07:30:00Z' && i.precision === 'time'), 'stored item fields: title, source name, primary URL, published (UTC), topic, first_seen, primary', a.added[0]);
   const b = F.applyFound(a.blob, foundMstr, NOW + TICK);
   ok(!b.changed && b.added.length === 0 && b.blob.items.length === 1, 'dedupe: the same items polled again add nothing and change nothing');
   const same = F.applyFound(a.blob, [{ src: src('edgar-s1'), it: { ...mstr[0] } }, { src: src('edgar-ibit'), it: { ...mstr[0] } }], NOW + TICK);
   ok(!same.changed && same.added.length === 0, 'dedupe: one EDGAR accession seen through getcurrent and a per-CIK feed is stored once');
-  ok(a.blob.items.length === 1 && a.blob.seen.length === 3, 'applyFound result is stable (same input, same output)');
+  ok(a.blob.items.length === 1 && a.blob.seen.length === 1, 'applyFound result is stable (same input, same output)');
   { const base = F.applyFound(null, [], NOW).blob; const snap = JSON.stringify(a.blob); F.applyFound(a.blob, [{ src: src('fed-monetary'), it: fed[0] }], NOW + TICK); ok(JSON.stringify(a.blob) === snap && base.items.length === 0, 'applyFound: input blob unchanged after a run that adds an item'); }
 
   // ---- undated source baseline (Chainlink blog): first look remembers, never stores
@@ -113,7 +113,7 @@ function mockFetch(world = {}) {
   r = F.applyFound({ ...blobOld, items: [{ ...old, published: '2026-12-02T00:00:00Z' }] }, [], NOW); // 8.3 days old: a full day past retention
   ok(r.changed && r.blob.items.length === 0, 'retention: an item a full day past retention is removed with one lone write');
   r = F.applyFound(null, [{ src: src('fed-monetary'), it: { ...fed[0], published: Date.parse('2026-11-01T00:00:00Z') } }], NOW);
-  ok(r.added.length === 0 && r.blob.items.length === 0 && r.blob.seen.length === 1, 'an item already older than 7 days is remembered as seen, not stored');
+  ok(r.added.length === 0 && r.blob.items.length === 0 && !r.changed, 'an item already older than 7 days is neither stored nor remembered, and causes no write (a source backlog costs nothing)');
   { const many = []; for (let i = 0; i < F.MAX_ITEMS + 25; i++) many.push({ src: src('fed-monetary'), it: { key: 'k' + i, title: 't' + i, url: 'https://x/' + i, published: NOW - i * 60000, precision: 'time' } });
     r = F.applyFound(null, many, NOW); ok(r.blob.items.length === F.MAX_ITEMS && r.blob.items[0].title === 't0', 'item list capped at ' + F.MAX_ITEMS + ', newest kept'); }
 
@@ -151,6 +151,8 @@ function mockFetch(world = {}) {
   ok(s3.items.find((i) => /January FOMC schedule/.test(i.title) && i.topic === 'macro' && i.breaking_ok === true), 'a fresh Fed release found 10 min after publication is macro and BREAKING-eligible');
   const before4 = kv.puts; await run(kv, both, NOW + 13 * TICK);
   ok(kv.puts === before4, 'the tick after that, nothing new: zero writes');
+  { const kvB = fakeKV(); const tbk = await run(kvB, {}, NOW + 20 * 86400000, { sources: allDue.filter((x) => /^(edgar-mstr|edgar-glnk|fed-monetary|chainlink-pr)$/.test(x.id)) });
+    ok(tbk.out.polled.length === 4 && tbk.out.added === 0 && kvB.puts === 0, 'a source whose whole backlog is older than 7 days: polled, nothing stored, zero writes', tbk.out); }
   // failures never write
   const kvF = fakeKV(); const tf = await run(kvF, { fail: ['sec.gov', 'chain.link', 'dtcc.com', 'federalreserve.gov'] }, NOW);
   ok(tf.out.failed.length === allDue.length && kvF.puts === 0 && tf.out.wrote === false, 'every source down (HTTP 503): failures reported, zero writes, no crash', tf.out);
