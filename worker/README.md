@@ -27,6 +27,39 @@ Limits that are not written into `_runs.json` live in `src/limits.js`. `tests/tw
 
 Secrets come from the environment only (`GH_TOKEN`, `HEARTBEAT_URL`). They are never logged, never put in the heartbeat body, and the token is only sent to `api.github.com`. The Worker has no public URL (`workers_dev = false`, and its HTTP handler returns 404), so nobody can trigger it from outside.
 
+## Free Wire: official sources into KV (cron `*/5 * * * *`, `src/freewire.js`)
+
+Added 10 Dec on the supervisor's ruling: a free version first; the paid X token (PR #55) stays optional. Every 5 minutes the Worker reads **primary sources only** and stores new items in the existing KV namespace RPT_WIRE (binding `WIRE`). Nothing reads them in the app yet, and there is **no public endpoint**: `fetch()` still answers 404. A future read endpoint has to go through the edge cache with a TTL of about 60 s.
+
+**Sources (every URL was fetched and parsed on 10 Dec 2026)**
+
+| Source | URL | How often |
+| --- | --- | --- |
+| SEC EDGAR new S-1 filings (crypto-relevant only) | `https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=S-1&count=100&output=atom` | 5 min |
+| SEC EDGAR new 8-A12B listings (crypto-relevant only) | `...getcurrent&type=8-A12B&count=100&output=atom` | 5 min |
+| Strategy 8-Ks (CIK 1050446) | `...getcompany&CIK=0001050446&type=8-K&count=10&output=atom` | 5 min |
+| Grayscale Chainlink Trust (CIK 1852025), Bitwise Chainlink ETF (CIK 2082889) | `...getcompany&CIK=<cik>&count=10&output=atom` | 5 min |
+| iShares / Fidelity / Grayscale / Bitwise / Ark 21Shares / VanEck bitcoin trusts, iShares Ethereum Trust | the same per-CIK feed (CIKs 1980994, 1852317, 1588489, 1763415, 1869699, 1838028, 2000638) | 10 min, alternating ticks |
+| Chainlink newsroom | `https://chain.link/press-releases` (page; no RSS exists) | 10 min |
+| Chainlink blog | `https://chain.link/blog` (page; `blog.chain.link/rss/` serves HTML, not a feed) | 15 min |
+| DTCC press releases | `https://www.dtcc.com/press-releases` (latest-release badge) plus that article's page for its date | 15 min |
+| Federal Reserve monetary policy | `https://www.federalreserve.gov/feeds/press_monetary.xml` | 5 min |
+| SEC press releases (crypto-relevant only) | `https://www.sec.gov/news/pressreleases.rss` | 15 min |
+
+**Dropped:** Swift (`swift.com` answers 403 "site off-line" to every automated request, with or without a browser User-Agent, and offers no RSS) and a DTCC press-release RSS (DTCC's feed list only offers "important notices", 1 MB of operational notices). Both can be added once a reachable URL exists: one entry in `SOURCES`.
+
+**SEC User-Agent:** EDGAR returns 403 "undeclared automated tool" unless the User-Agent carries a name and a contact it accepts; `RP Terminal rpx@local` is rejected (checked), `RP Terminal rpx@rpterminal.example` is accepted. The value is `EDGAR_UA` in `wrangler.toml`. **Replace it with a real contact address before deploying.** SEC requests are sent one at a time, at least 150 ms apart (under 10 a second).
+
+**What is stored** (one KV key, `freewire:items`, a JSON object): `items[]` newest first, each with `id`, `title`, `source` (name), `source_id`, `url` (the primary page), `published` (UTC), `precision` (`time`, `date` for date-only pages, `seen` when the source gives no date and the first-seen time stands in), `topic` (`link` first, then `btc`, then `macro`, else `other`), `first_seen`, `primary` (always true) and `breaking_ok`; plus `seen[]` (ids already handled, so expired items cannot return), `sources{}` and a write counter. Items are kept 7 days, at most 400.
+
+**BREAKING eligibility** (`breaking_ok`): only items read straight from these sources, and only while fresh: timed items published at most 120 minutes before we first saw them, date-only items dated today (UTC), undated items on their first sight after the baseline. The first look at an undated source (Chainlink blog list) only remembers what is on the page; nothing is stored, so old posts are never stamped new.
+
+**KV budget (free plan: 1,000 writes and 100,000 reads a day):** one read per tick (288 a day); **one write per tick, and only when the stored set changed** (new item, expired item removed, or an undated source seen for the first time). All new items of a tick go into one write. An unchanged poll writes nothing (`tests/tfreewire.js` proves it). Worst case, a new item on every single tick: 288 writes a day. A lone clean-up write for expired items happens at most once a day.
+
+**Free-plan limits:** at most 40 subrequests per run (hard counter; the plan allows 50), at most 14 in the heaviest tick (11 source fetches, 1 DTCC article page, 1 KV read, 1 KV write); KV calls are counted too. Big HTML pages are read only up to a byte limit and the streams cancelled, and the three heavy pages never share a tick all together, to stay inside 10 ms of CPU. Cron triggers: this Worker now uses 2 of the account's 5 free triggers.
+
+**Overlap with PR #55 (`wire.js`, the paid X lane):** both use the `WIRE` binding and namespace; keys differ (`freewire:items` here, `wire:*` there) so nothing collides. #55 also edits `crons` and `tests/tworker.js`'s cron assertion; whichever merges second needs a trivial conflict fix (union of the cron lists; `*/5` is the same trigger and `scheduled()` must then run both lanes). #55 writes `wire:state` every run, so its writes plus this lane's must be added when budgeting the 1,000 a day.
+
 ## Setup (RP, about 15 minutes; never paste keys in the room)
 
 1. **Cloudflare account:** sign up for the free plan at dash.cloudflare.com. Cron Triggers are included.

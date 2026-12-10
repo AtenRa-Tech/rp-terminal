@@ -1,5 +1,5 @@
 # Cloudflare Worker: outside timer for "Refresh data" (.github/workflows/data.yml). See worker/README.md.
-# No secrets in this file. GH_TOKEN and HEARTBEAT_URL are set with `wrangler secret put` (README step 4).
+# No secrets in this file (EDGAR_UA below is a contact string, not a secret). GH_TOKEN and HEARTBEAT_URL are set with `wrangler secret put` (README step 4).
 name = "rpt-refresh-timer"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -9,10 +9,18 @@ preview_urls = false
 
 [triggers]
 # hourly at minute 7 (UTC). Supervisor ruling 15 Nov: one check an hour, at most one dispatch an hour; GitHub's own :17/:47 crons stay as backup.
-crons = ["7 * * * *"]
+# 10 Dec (supervisor): Free Wire, src/freewire.js. Official sources (SEC EDGAR, Chainlink, DTCC, Fed) every 5 min -> KV RPT_WIRE. 2 of the 5 free-plan cron triggers.
+crons = ["7 * * * *", "*/5 * * * *"]
 
 [vars]
 REPO = "AtenRa-Tech/rp-terminal"
 WORKFLOW = "data.yml"
 REF = "main"
 SITE_URL = "https://atenra-tech.github.io/rp-terminal/"
+# SEC EDGAR requires a descriptive User-Agent with a contact it can reach; replace the placeholder with a real address before deploying.
+EDGAR_UA = "RP Terminal rpx@rpterminal.example"
+
+# Free Wire output (KV only; nothing reads it in the app yet). Namespace RPT_WIRE, created by the supervisor 30 Nov (same binding as PR #55).
+[[kv_namespaces]]
+binding = "WIRE"
+id = "8858cc7027874daba9cf614521718a90"

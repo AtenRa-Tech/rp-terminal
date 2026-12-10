@@ -183,7 +183,7 @@ function mock(w) {
 
   // wrangler.toml: cron 7 * * * *, no secrets in the file
   const wt = fs.readFileSync(path.join(ROOT, 'worker/wrangler.toml'), 'utf8');
-  ok(/^crons = \["7 \* \* \* \*"\]$/m.test(wt), 'wrangler.toml: cron trigger hourly at minute 7');
+  ok(/^crons = \["7 \* \* \* \*", "\*\/5 \* \* \* \*"\]$/m.test(wt), 'wrangler.toml: cron triggers hourly at minute 7 + Free Wire every 5 minutes');
   ok(!/^\s*(GH_TOKEN|HEARTBEAT_URL)\s*=/m.test(wt) && !/github_pat_|ghp_|hc-ping\.com\//.test(wt + fs.readFileSync(path.join(ROOT, 'worker/src/index.js'), 'utf8')), 'no token or heartbeat URL in wrangler.toml or the code');
   { const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'worker/package.json'), 'utf8')); ok(!pj.dependencies && !pj.devDependencies && pj.type === 'module', 'worker has no npm dependencies (plain ES module)'); }
 
