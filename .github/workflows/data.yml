@@ -452,7 +452,7 @@ jobs:
       - run: |
           git fetch -q origin main && git show FETCH_HEAD:.github/scripts/tested_sha.sh > "$RUNNER_TEMP/tested_sha.sh"; git fetch -q origin refs/tags/pages-tested:refs/tags/pages-tested || true
           code=$(GITHUB_REPOSITORY= bash "$RUNNER_TEMP/tested_sha.sh"); code=${code:-${{ steps.good.outputs.sha }}}; git fetch -q origin "$code" || true
-          mkdir _site && git archive "$code" -- index.html manifest.webmanifest icons $(git cat-file -e "$code:sw.js" 2>/dev/null && echo sw.js) | tar -x -C _site && cp -r data _site/
+          mkdir _site && git archive "$code" -- index.html manifest.webmanifest icons $(git cat-file -e "$code:sw.js" 2>/dev/null && echo sw.js) $(for p in shared desk; do git cat-file -e "$code:$p" 2>/dev/null && echo "$p"; done) | tar -x -C _site && cp -r data _site/
           python3 -c "import json,sys;json.dump({'code_sha':sys.argv[1],'data_sha':sys.argv[2]},open('_site/build.json','w'))" "$code" "${{ steps.good.outputs.sha }}"
       - name: Publish guard on the exact derivs.json (no test marks, closed hours only, overlapping hours = main)
         run: |

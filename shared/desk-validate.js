@@ -1,7 +1,7 @@
 /* shared/desk-validate.js: the post room's blocking validator (30 Nov 2026).
  * One module for the app (index.html loads it with <script src>) and for tests/tdesk.js (require).
  * Word rules come only from shared/banned-words.json (the ONE banned-word source): region, banned, captions (BREAKING),
- * the rule1 buy/sell entries named in desk.rule1_labels, and the desk section (never-used phrases, price targets, advice).
+ * the rule1 buy/sell entries named in desk.rule1_labels, and the desk section (never-used phrases, price targets, advice, politics).
  * Structural rules live here: em/en dash, '#', emoji, lengths, hook, sources, QC fields, score, key.
  * A card with any error is blocked: hidden from the feed and listed in the QC-failed panel. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.DeskValidate=factory()})(typeof self!=='undefined'?self:this,function(){
@@ -19,7 +19,7 @@ function hookOf(t){t=String(t||'');let h=t.split(/\n\s*\n/)[0];if(h===t&&t.inclu
 function compile(W){const R=x=>({re:new RegExp(x[0],x[1]),label:x[2]});const D=W.desk||{};
   const want=new Set(D.rule1_labels||[]);
   return{region:R(W.region),banned:(W.banned||[]).map(R),breaking:(W.captions||[]).filter(x=>/BREAKING/.test(x[0])).map(R),
-    trade:(W.rule1||[]).filter(x=>want.has(x[2])).map(R),never:(D.never_used||[]).map(R),target:(D.price_target||[]).map(R),advice:(D.advice||[]).map(R),
+    trade:(W.rule1||[]).filter(x=>want.has(x[2])).map(R),never:(D.never_used||[]).map(R),target:(D.price_target||[]).map(R),advice:(D.advice||[]).map(R),politics:(D.politics||[]).map(R),
     son:W.sell_off_noun?[new RegExp(W.sell_off_noun.headline[0],'g'+W.sell_off_noun.headline[1]),new RegExp(W.sell_off_noun.noun[0],'g'+W.sell_off_noun.noun[1])]:[]}}
 let CW=null,CWsrc=null;
 function rules(W){if(!W)throw new Error('desk-validate: banned-words rules missing');if(CWsrc!==W){CW=compile(W);CWsrc=W}return CW}
@@ -35,6 +35,7 @@ function lintPost(text,W,opt){const C=rules(W),t=String(text||''),out=[];
   C.trade.forEach(r=>{const m=stripped.match(r.re);if(m)out.push('buy/sell wording ("'+m[0]+'")')});
   C.advice.forEach(r=>{const m=t.match(r.re);if(m)out.push(r.label+' ("'+m[0]+'")')});
   C.target.forEach(r=>{const m=t.match(r.re);if(m)out.push(r.label+' ("'+m[0]+'")')});
+  C.politics.forEach(r=>{const m=t.match(r.re);if(m)out.push('politics, '+r.label+' ("'+m[0]+'")')});
   C.banned.forEach(r=>{const m=t.match(r.re);if(m)out.push('banned phrase '+r.label)});
   C.never.forEach(r=>{if(r.re.test(t))out.push('voice: '+r.label)});
   return[...new Set(out)]}
@@ -65,6 +66,9 @@ function hasFigure(t){t=String(t||'').replace(new RegExp('\\b'+MON+'\\.?\\s+\\d{
 function validateCard(s,W){const err=[],add=(f,m)=>err.push({field:f,msg:m});s=s||{};
   if(!str(s.key))add('key','missing key');else if(!KEY_RE.test(s.key))add('key','key format ('+s.key+')');
   if(!str(s.title))add('title','missing title');
+  // held: true keeps a card off the Post tab (supervisor, 10 Dec); a non-empty hold_reason is required so nobody has to guess why.
+  if(s.held!==undefined&&typeof s.held!=='boolean')add('held','held must be true or false');
+  if(s.held===true&&!str(s.hold_reason))add('hold_reason','held: true needs a hold_reason');
   const sc=s.score;if(!sc||typeof sc.total!=='number'||!isFinite(sc.total))add('score','missing score');
   else{if(sc.total<LIM.gate)add('score','score '+sc.total+'/10 is under the gate of '+LIM.gate);
     const parts=['fit','fresh','edge','proof','pull'].filter(k=>k in sc);
@@ -90,6 +94,7 @@ function validateCard(s,W){const err=[],add=(f,m)=>err.push({field:f,msg:m});s=s
   if(/^https:\/\//.test(pu)){if(arm==='post'){if(!String(A[0]&&A[0].text||'').includes(pu)&&!String(s.reply||'').includes(pu))add('sources','link-in-post arm: primary_source_url is not in angle 1')}
     else if(!String(s.reply||'').includes(pu))add('reply','primary_source_url is not in the reply')}
   const v=s.visual||{};if(!str(v.img))add('image','no chart image attached');
+  if(str(s.header))lintPost(s.header,W).forEach(m=>add('header',m));// the TYPEFORGE image headline follows the same word rules as the post text
   if(!str(s.reply))add('reply','missing reply');else{const n=xLen(s.reply);if(n>LIM.reply)add('reply',n+' characters, over '+LIM.reply);lintPost(s.reply,W).forEach(m=>add('reply',m))}
   const src=Array.isArray(s.sources)?s.sources:[];if(!src.length)add('sources','no source');
   src.forEach((x,i)=>{if(!x||!str(x.url)||!/^https:\/\//.test(x.url))add('sources','source '+(i+1)+' has no https link');if(!x||!str(x.title))add('sources','source '+(i+1)+' has no title')});
@@ -100,12 +105,12 @@ function validateCard(s,W){const err=[],add=(f,m)=>err.push({field:f,msg:m});s=s
 // QC checklist shown on the card. ok / warn / fail per line; voice is the automatic voice lint above.
 function checks(s,err){const qc=s.qc||{},n=(s.sources||[]).filter(x=>x&&/^https:\/\//.test(x.url||'')).length;
   const has=f=>err.some(e=>e.field===f||e.msg.includes(f));
-  const voiceErr=err.filter(e=>/^(angle|reply)/.test(e.field)&&!/characters|hook|empty|missing/.test(e.msg));
+  const voiceErr=err.filter(e=>/^(angle|reply|header)/.test(e.field)&&!/characters|hook|empty|missing/.test(e.msg));
   return[
     {k:'numbers',label:'Numbers vs two sources',st:!str(qc.numbers)?'fail':n>=2?'ok':'warn',note:str(qc.numbers)?qc.numbers:'—',meta:n+' source'+(n===1?'':'s')},
     {k:'narrative',label:'Narrative',st:str(qc.narrative)?'ok':'fail',note:str(qc.narrative)?qc.narrative:'—'},
     {k:'sources',label:'Sources',st:str(qc.sources)&&n?'ok':'fail',note:str(qc.sources)?qc.sources:'—'},
-    {k:'voice',label:'Voice',st:voiceErr.length?'fail':'ok',note:voiceErr.length?voiceErr.map(e=>e.field+': '+e.msg).join('; '):'No dashes, hashtags, emojis, BREAKING, India/INR, targets, buy/sell or never-used phrases'}]}
+    {k:'voice',label:'Voice',st:voiceErr.length?'fail':'ok',note:voiceErr.length?voiceErr.map(e=>e.field+': '+e.msg).join('; '):'No dashes, hashtags, emojis, BREAKING, regional content, politics, targets, buy/sell or never-used phrases'}]}
 // Signature checklist, labels from CNG's "@RPTIME growth and signature style" (30 Nov): shown on every card.
 function signature(s,err){const A=s.angles||[],a1=String(A[0]&&A[0].text||''),arm=abArm(s),pu=String(s.primary_source_url||''),has=re=>err.some(e=>re.test(e.field+': '+e.msg));
   const tags=(a1.match(/(^|\s)\$[A-Za-z]{2,10}\b/g)||[]).map(x=>x.trim().toUpperCase()),nt=new Set(tags).size;

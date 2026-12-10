@@ -114,6 +114,12 @@
    ["\\b(go|going) (long|short)\\b", "i", "a trade call (\"go long/short\")"],
    ["\\b(financial|investment) advice\\b", "i", "advice wording"]
   ],
+  "politics": [
+   ["\\b(republicans?|democrats?|gop|maga)\\b|\\bdemocratic (party|senators?|lawmakers?|candidates?|nominees?|leadership|primar(y|ies))\\b|\\b(left|right)[- ]wing\\b|\\bleftists?\\b", "i", "a party or a side"],
+   ["\\b(elections?|electoral|midterms?|re-?elect\\w*|ballots?|runoffs?|campaign trail|presidential race|presidential candidates?)\\b|\\b(candidates? for|running for) (president|office|senate|congress|governor|mayor)\\b", "i", "an election or a candidate"],
+   ["\\b(trump|biden|kamala|obama|pelosi|desantis|schumer|mcconnell|netanyahu|putin|zelensky|bernie sanders|elizabeth warren|jd vance|j\\.d\\. vance)\\b", "i", "a named politician"],
+   ["\\b(partisan|bipartisan|woke|culture war|red states?|blue states?|liberals|conservatives|geopolitic\\w*)\\b", "i", "partisan or political framing"]
+  ],
   "rule1_labels": ["\"buy zone\"", "\"buy signal\"", "\"accumulate\"", "\"fire sale\"", "\"sell\"", "\"best buy\"", "\"buy the dip\""]
  }
 }
