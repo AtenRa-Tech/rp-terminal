@@ -9,9 +9,21 @@ const URL=process.argv[2]||'https://atenra-tech.github.io/rp-terminal/';
 // Their absence is by design, so they are not required.
 const GATED=/^(rv\d+(BTC|ETH|LINK)|linkbtc)$/;
 const BASE=['mayer','rainbow','ethbtc','2y','wrsi','fundBTC','hash','halv','gold','pi','dd','stable','fundETH','oicapBTC','oicapETH'];
+const SIG_MS=+process.env.QA_SIG_MS||30000;
+// Safe in the page (a `let SIG` still in the temporal dead zone would make bare `typeof SIG` throw).
+const sigThere=()=>{try{return typeof SIG!=='undefined'}catch(e){return false}};
 (async()=>{const b=await require('./_launch.js').launchRetry(o=>chromium.launch(o),{executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});/* 24 Nov: one launch retry (live smoke step) */const p=await b.newPage({viewport:{width:412,height:915}});
-await QL.open(p,URL+(URL.includes('?')?'&':'?')+'v='+Date.now());await p.waitForTimeout(15000);
-const r=await p.evaluate(()=>({sig:(SIG||[]).map(c=>c.id),stale:(typeof SIGSTALE!=='undefined'&&Array.isArray(SIGSTALE)?SIGSTALE:[]).map(c=>({id:c.id,stale:c.stale,why:c.staleWhy})),sigt:typeof SIGT!=='undefined'?Object.keys(SIGT):[]}));await b.close();
+const cons=[];p.on('pageerror',e=>cons.push(String(e&&e.message||e)));p.on('console',m=>{if(m.type()==='error')cons.push(m.text())});
+const u=URL+(URL.includes('?')?'&':'?')+'v='+Date.now();
+await QL.open(p,u);
+// 7 Dec (run 47765175528): live smoke had already passed (SMOKE FAILS: 0) then card-presence evaluated (SIG||[]) and
+// crashed with ReferenceError: SIG is not defined (exit 2), which rolled the site back. Wait for typeof SIG!=='undefined'
+// (bounded, one retry). On a real absence, print the page's collected console errors and exit 1; do not crash.
+const waitSig=()=>p.waitForFunction(sigThere,undefined,{timeout:SIG_MS,polling:250}).then(()=>true).catch(()=>false);
+if(!(await waitSig())){console.error(`card-presence: SIG not defined after ${SIG_MS/1000}s, retrying once`);
+ if(!(await waitSig())){console.error('card-presence: SIG is not defined on the page');console.error('page console errors:');
+  if(cons.length)cons.forEach(x=>console.error(x));else console.error('(none collected)');await b.close();process.exit(1)}}
+const r=await p.evaluate(()=>({sig:(typeof SIG!=='undefined'&&SIG?SIG:[]).map(c=>c.id),stale:(typeof SIGSTALE!=='undefined'&&Array.isArray(SIGSTALE)?SIGSTALE:[]).map(c=>({id:c.id,stale:c.stale,why:c.staleWhy})),sigt:typeof SIGT!=='undefined'?Object.keys(SIGT):[]}));await b.close();
 const known=[...new Set([...BASE,...r.sigt])].filter(id=>!GATED.test(id)),f=[];
 for(const id of known){const st=r.stale.find(s=>s.id===id);if(r.sig.includes(id)){if(st)f.push(id+': in both SIG and SIGSTALE');continue}
  if(!st)f.push(id+': missing from SIG and SIGSTALE (vanished with no stale notice)');else{if(st.stale!==true)f.push(id+': in SIGSTALE without stale:true');if(!st.why)f.push(id+': in SIGSTALE with empty staleWhy')}}
