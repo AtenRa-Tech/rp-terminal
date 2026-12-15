@@ -28,14 +28,18 @@ The app sets `window.RP_DATA_BASE` to pick between the two automatically.
 
 ## Post room (POST tab, F7)
 
-The main product: one feed of ready-to-post cards for @RPTIME (RP WIRE refill shape). Cards load from `desk/cards.json`, which for now is
-the five 10 Dec preview cards, not final (`scripts/desk_fixture.py` builds it from the sample-card JSON, copies the 1080×1350 renders to `desk/img/` and makes the 390×488 feed previews;
-post text and figures are copied unchanged; the preview band and banner wording are fields in the file). Nothing under `data/`.
+The main product: one feed of ready-to-post cards for @RPTIME (RP WIRE refill shape). Two sources, in this order:
 
+1. Live refills: `window.RP_DESK_KV`, the public read URL of the `RPT_WIRE` Worker KV value (the Worker should answer with `Cache-Control: max-age=60`; the app adds no cache-busting query, so the edge cache serves it for about 60 s). Empty by default, which means off. The value is `{refills:[...]}` or a single refill.
+2. Fallback: `desk/cards.json`, used when the live read is off or fails (network, non-200, bad JSON, no refill, 5 s timeout). The status line then says "live feed unavailable".
+
+`desk/cards.json` is now the five approved 15 Dec cards (s1 to s5; `scripts/desk_fixture.py` builds it from `RP_Wire_Sample_Cards_2026-12-15.json`, copies the 1080×1350 renders to `desk/img/` and makes the 390×488 feed previews;
+post text and figures are copied unchanged; the band and banner wording are fields in the file; it stays `sample: true`, so Open in X is off on the fallback set). Nothing under `data/`.
+Held cards are always dropped, on either source. With several refills, the newest refill's story wins when a key repeats.
 - Order: topic priority LINK, BTC, macro, other; then score; then recency. Filters by type (LINK first) and status (new, posted, skipped).
 - Every card passes `shared/desk-validate.js` before it shows; word rules come from `shared/banned-words.json` (its `desk` section plus the
   shared region, buy/sell and BREAKING rules). A failing card is hidden and listed under "QC failed" with its reasons. Tests: `tests/tdesk.js`.
-- `held: true` (with a non-empty `hold_reason`, required) keeps a card off the Post tab: the app drops it, and a held card without a reason fails QC. The 2-year yield card is held (awaiting CPI refresh and number check).
+- `held: true` (with a non-empty `hold_reason`, required) keeps a card off the Post tab: the app drops it, and a held card without a reason fails QC. No card is held in the 15 Dec set (the 2-year yield card is released).
 - "BREAKING:" is allowed only as the first word of angle 1 on a card with `first_hand: true` and a `primary_source_url`, never on a recap.
 - Marks (posted / skipped) are kept in `localStorage.rptDesk` until the desk has a database. Mark posted saves the angle, the text in the box at that moment (up to 4,000 characters) and the time. Open in X only pre-fills; you post it yourself, and the Mark posted button turns green after you open it as a reminder.
 - Cards show a Lead tag (order 1 of the refill), the header (image headline) with its own Copy, and, when there is no confirmed quote post, a Find on X link (an x.com search for the card's search line). Filters: LINK, BTC, Macro, Crypto, Breaking, ETF / flows, Research, All.

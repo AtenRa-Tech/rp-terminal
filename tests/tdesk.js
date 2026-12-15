@@ -20,20 +20,20 @@ const m=H.match(/^const BANNED_WORDS=(\{.*\});$/m);ok(m&&JSON.stringify(JSON.par
 ok(/<script src="shared\/desk-validate\.js"><\/script>/.test(H),'app loads shared/desk-validate.js (one validator for app and tests)');
 ok(!fs.existsSync(path.join(ROOT,'data/desk.json'))&&!fs.existsSync(path.join(ROOT,'data/cards.json'))&&/'\.\/desk\/cards\.json'/.test(H),'cards load from desk/cards.json; nothing under data/');
 ok(RF.sample===true&&Object.values(RF.stories).every(s=>s.visual&&s.visual.img&&fs.existsSync(path.join(ROOT,s.visual.img))),'fixture: sample refill, every card has a served chart image');
-// --- base case and the fixture (10 Dec preview cards from Crypto News GOD)
+// --- base case and the fixture (15 Dec cards from Crypto News GOD, s1 to s5 approved)
 pass('clean card (test base card)');
 const R=Object.fromEntries(Object.entries(RF.stories).map(([k,s])=>[k,V.validateCard(s,W)]));
 const RE=Object.fromEntries(Object.entries(R).map(([k,r])=>[k,r.errors.map(e=>e.field+': '+e.msg)]));
 console.log('INFO fixture validator results (politics rule included): '+Object.entries(R).map(([k,r])=>k+' '+RF.stories[k].topic+' '+(r.ok?'PASS':'FAIL '+RE[k].join('; '))).join(' | '));
-ok(Object.keys(RF.stories).length===5&&Object.values(R).every(r=>r.ok),'fixture: all 5 preview cards pass the validator (word rules, politics, primary_source_url, QC)',RE);
+ok(Object.keys(RF.stories).length===5&&Object.values(R).every(r=>r.ok),'fixture: all 5 cards pass the validator (word rules, politics, primary_source_url, QC)',RE);
 ok(Object.values(RF.stories).every(s=>/^https:\/\//.test(s.primary_source_url||'')&&!/\bsell(s|ing)?\b/i.test(s.angles.map(a=>a.text).join(' ')+(s.reply||''))),'fixture: every card has a primary_source_url and no sell wording in the post text');
 ok(Object.values(RF.stories).every(s=>V.namesSource(s.angles[0].text,s)),'fixture: every angle 1 names its source in words');
 ok(!/[\u2013\u2014]/.test(fs.readFileSync(path.join(ROOT,'desk/cards.json'),'utf8')),'fixture: no em or en dash anywhere in desk/cards.json');
 ok(RF.order===undefined&&RF.held_off_post_tab===undefined&&FIX.refills.length===1,'fixture: the source order list and held_off_post_tab are dropped (hiding is per card, by held)');
-const HELD=Object.values(RF.stories).filter(s=>s.held===true);
-ok(HELD.length===1&&HELD[0].topic==='MACRO'&&HELD[0].hold_reason==='awaiting CPI refresh and number check'&&Object.values(RF.stories).filter(s=>s.hold_reason!==undefined).length===1,'fixture: only the 2-year yield card is held, with its reason',HELD.map(s=>s.key));
-ok(typeof RF.sample_band==='string'&&/10 Dec/.test(RF.sample_band)&&/not final/.test(RF.sample_banner)&&/CRYPTO GOD/.test(RF.sample_banner)&&/CPI/.test(RF.sample_banner)&&!/[\u2013\u2014]/.test(RF.sample_band+RF.sample_banner),'fixture: preview band and banner say 10 Dec data, not final, CRYPTO GOD is checking, CPI',[RF.sample_band,RF.sample_banner]);
-// --- held (supervisor ruling, 10 Dec): held: true needs a non-empty hold_reason; the app drops held cards (browser tests below)
+ok(Object.values(RF.stories).every(s=>s.held!==true&&s.hold_reason===undefined)&&RF.stories.s5.held===false&&RF.stories.s5.topic==='MACRO','fixture: nothing is held on 15 Dec (s5, the 2-year yield card, is released: held false)',Object.values(RF.stories).map(s=>[s.key,s.held]));
+ok(typeof RF.sample_band==='string'&&/15 Dec/.test(RF.sample_band)&&/Approved cards/.test(RF.sample_banner)&&/re-read/.test(RF.sample_banner)&&!/[\u2013\u2014]/.test(RF.sample_band+RF.sample_banner),'fixture: band and banner say approved cards, 15 Dec data, re-read before posting',[RF.sample_band,RF.sample_banner]);
+ok(/42 bps/.test(RF.stories.s5.angles.map(a=>a.text).join(' '))&&!/2s10s|2-year.{0,30}10-year|10-year/i.test(RF.stories.s5.angles.map(a=>a.text).join(' ')+RF.stories.s5.reply+RF.stories.s5.visual.image_text.stat1_sub+RF.stories.s5.title),'fixture: s5 carries only the 42 bp gap to the 4.25% top, no 2s10s spread (supervisor, 15 Dec)');
+// --- held (supervisor ruling, 10 Dec; no card is held in the 15 Dec set): held: true needs a non-empty hold_reason; the app drops held cards (browser tests below)
 pass('held: true with a hold_reason',c=>{c.held=true;c.hold_reason='awaiting CPI refresh and number check'});
 rej('held: true without a hold_reason',c=>{c.held=true},/hold_reason/);rej('held: true with an empty hold_reason',c=>{c.held=true;c.hold_reason=''},/hold_reason/);rej('held: true with a blank hold_reason',c=>{c.held=true;c.hold_reason='   '},/hold_reason/);
 rej('held: "true" (string)',c=>{c.held='true';c.hold_reason='x'},/held/);pass('held: false needs no reason',c=>{c.held=false});pass('a hold_reason on a card that is not held is harmless',c=>{c.hold_reason='old note'});
@@ -116,29 +116,30 @@ ok(V.repeatCheck(mk('a',BASE,at),[mk('b',card(c=>{c.title='Other';c.sources=[{ur
 ok(V.repeatCheck(mk('a',BASE,at),[mk('b',card(c=>{c.key='btc-other-20261129'}),at-3600e3)],at).some(r=>/source/.test(r.why)),'72h: a shared source link is a repeat');
 ok(!V.repeatCheck(mk('a',BASE,at),[mk('b',BASE,at-73*3600e3)],at).length,'72h: older than 72 hours is not a repeat');
 ok(!V.repeatCheck(mk('a',BASE,at),[mk('mark:'+BASE.key,BASE,at+60e3)],at).length,'72h: a card\'s own posted mark is not a repeat of itself');
-// --- browser: the POST tab. The shipped fixture is served as is: four cards in the feed, the held 2-year yield card dropped.
-const KL='link-etf-assets-fidelity-s1-20261210',KS='btc-strategy-8k-853000-20261207',KO='btc-okx-oi-coins-20261210',KE='btc-etf-outflow-streak-pace-20261201',KF='macro-fed-hike-2y-gap-20261209';
+// --- browser: the POST tab. The shipped fixture is served as is: all five 15 Dec cards in the feed (s5, the 2-year yield card, is released).
+const KL='link-etf-assets-fidelity-s1-20261215',KS='btc-strategy-8k-853500-20261214',KO='btc-okx-oi-coins-20261215',KE='btc-etf-outflow-streak-pace-20261201',KF='macro-fed-hike-2y-gap-20261209';
 // feed order = deskSort: topic LINK, BTC, macro, rest; score within a topic (desc), then recency, then the card's own order. The streak (9) outscores Strategy (8) and OI (7).
-const ORDER=[KL,KE,KS,KO];
+const ORDER=[KL,KE,KS,KO,KF];
 ok(JSON.stringify(Object.values(RF.stories).filter(s=>!s.held).sort((a,b)=>({LINK:0,BTC:1,MACRO:2}[a.topic]??9)-({LINK:0,BTC:1,MACRO:2}[b.topic]??9)||b.score.total-a.score.total||a.order-b.order).map(s=>s.key))===JSON.stringify(ORDER),'sort rule applied to the fixture gives LINK, then BTC by score, then macro',ORDER);
 (async()=>{const b=await p.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
-const open=async(w,h,fix)=>{const pg=await b.newPage();const pe=[];pg.on('pageerror',e=>pe.push(e.message));await pg.setViewport({width:w,height:h});
- if(fix){await pg.setRequestInterception(true);pg.on('request',q=>{if(/\/desk\/cards\.json/.test(q.url()))return q.respond({status:200,contentType:'application/json',body:JSON.stringify(fix)});q.continue()})}
+const KVU='https://wire.example.test/rpt-wire/refills.json';
+const open=async(w,h,fix,kv)=>{const pg=await b.newPage();const pe=[];pg.kvReq=[];pg.fileReq=[];if(kv)await pg.evaluateOnNewDocument(u=>{window.RP_DESK_KV=u},KVU);pg.on('pageerror',e=>pe.push(e.message));await pg.setViewport({width:w,height:h});
+ if(fix||kv){await pg.setRequestInterception(true);pg.on('request',q=>{if(q.url().startsWith('https://wire.example.test/')){pg.kvReq.push(q.url());if(kv.mode==='abort')return q.abort();return q.respond({status:kv.status||200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:typeof kv.body==='string'?kv.body:JSON.stringify(kv.body)})}if(/\/desk\/cards\.json/.test(q.url())){pg.fileReq.push(q.url());if(fix)return q.respond({status:200,contentType:'application/json',body:JSON.stringify(fix)})}q.continue()})}
  await pg.goto(URL+(URL.includes('?')?'&':'?')+'v='+Date.now(),{waitUntil:'domcontentloaded',timeout:90000});await pg.waitForFunction(()=>window.RP_READY,{timeout:120000}).catch(()=>{});
  await pg.evaluate(()=>{localStorage.removeItem('rptDesk');tab('studio')});await pg.waitForSelector('#desk .fl',{timeout:30000}).catch(()=>{});await pg.evaluate(()=>DESKP);return{pg,pe}};
 for(const [w,h] of [[390,844],[1280,900]]){
  // (1) the shipped fixture: the feed itself
  {const {pg,pe}=await open(w,h);const Q=await pg.evaluate(()=>{const d=document.querySelector('#desk'),cards=[...d.querySelectorAll('#deskFeed .dk')];return{sw:document.documentElement.scrollWidth,iw:innerWidth,keys:cards.map(c=>c.dataset.dkey),link:getComputedStyle(cards[0]).boxShadow,btc:getComputedStyle(cards[1]).boxShadow,
-   qcf:!!d.querySelector('#deskQcf'),held:d.textContent.includes('macro-fed-hike')||!!d.querySelector('[data-dkey^="macro-fed"]'),status:d.querySelector('.dst')?.textContent||'',
+   qcf:!!d.querySelector('#deskQcf'),status:d.querySelector('.dst')?.textContent||'',
    banner:d.querySelector('.sbn span')?.textContent||'',tabs:[...d.querySelectorAll('[data-dt]')].map(e=>e.dataset.dt),
    nav:document.querySelector('nav button[data-t=studio]').getAttribute('aria-label'),studio:!!document.querySelector('#stCv')&&!!document.querySelector('#capCard'),
    per:cards.map(c=>({score:c.querySelector('.sc')?.textContent,an:c.querySelectorAll('textarea.tx').length,cp:c.querySelectorAll('[data-dcp]').length,meter:!!c.querySelector('.mtr u'),img:!!c.querySelector('.img img'),dl:!!c.querySelector('a[download]'),src:c.querySelectorAll('ol.src li').length,pri:/https:\/\//.test(c.querySelector('.pri')?.textContent||''),qc:c.querySelectorAll('.bx:not(.sg) .qc .s').length,sig:c.querySelectorAll('.sg .qc .s').length,ab:/A\/B: link in reply/.test(c.querySelector('.tg.ab')?.textContent||''),rep:/72h/.test(c.querySelector('.tg.rp')?.textContent||''),mk:!!c.querySelector('[data-dmk=posted]')&&!!c.querySelector('[data-dmk=skipped]'),xoff:c.querySelector('.b.x')?.getAttribute('aria-disabled')==='true',band:c.querySelector('.sam')?.textContent||'',brk:!!c.querySelector('.tg.brk')}))}});
   ok(!pe.length&&Q.sw<=Q.iw,`${w}px feed: no page errors, no sideways scroll`,{pe,sw:Q.sw});
-  ok(JSON.stringify(Q.keys)===JSON.stringify(ORDER),`${w}px feed: LINK first, then BTC by score (streak, Strategy, OI), the held macro card dropped`,Q.keys);
-  ok(!Q.qcf&&!Q.held&&/<b>4<\/b>/.test('<b>'+Q.status.match(/(\d+) ready/)?.[1]+'</b>'),`${w}px feed: every card passes QC (no QC-failed panel), the held card is not shown anywhere, status counts 4 ready`,Q.status);
+  ok(JSON.stringify(Q.keys)===JSON.stringify(ORDER),`${w}px feed: LINK first, then BTC by score (streak, Strategy, OI), then macro (the 2-year yield card)`,Q.keys);
+  ok(!Q.qcf&&Q.keys.length===5&&Q.status.match(/(\d+) ready/)?.[1]==='5',`${w}px feed: every card passes QC (no QC-failed panel), nothing is held, status counts 5 ready`,Q.status);
   ok(Q.link!=='none'&&Q.link!==Q.btc,`${w}px feed: LINK cards carry their own accent`,{link:Q.link,btc:Q.btc});
   ok(Q.per.every(x=>x.an===4&&x.cp===4&&x.meter&&x.img&&x.dl&&x.src>0&&x.pri&&x.qc===4&&x.sig===5&&x.ab&&x.rep&&x.mk&&x.xoff&&x.band===RF.sample_band&&/\/10/.test(x.score)&&!x.brk),`${w}px feed: every card has score, 3 angles + first reply with copy, 280 marker, image + download, sources + primary link, QC, signature, A/B arm, 72h badge, Mark posted / Skip, the preview band from the file; Open in X off on the preview`,Q.per);
-  ok(Q.banner===RF.sample_banner&&/10 Dec/.test(Q.banner)&&!/29 Nov/.test(Q.banner),`${w}px feed: the preview banner comes from the file (10 Dec data, not final, CRYPTO GOD checking)`,Q.banner);
+  ok(Q.banner===RF.sample_banner&&/15 Dec/.test(Q.banner)&&!/10 Dec/.test(Q.banner),`${w}px feed: the banner comes from the file (approved cards, 15 Dec data, re-read before posting)`,Q.banner);
   ok(Q.tabs.join()==='link,btc,macro,crypto,breaking,etf,research,all',`${w}px: LINK is the first filter tab`,Q.tabs);
   ok(Q.nav==='Post'&&Q.studio,`${w}px: POST tab keeps the chart studio and captions below the post room`,Q);
   if(w===390){
@@ -146,9 +147,9 @@ for(const [w,h] of [[390,844],[1280,900]]){
     c('[data-dt=link]');o.link=n();c('[data-dt=macro]');o.macro=n();o.macroEmp=document.querySelector('#deskFeed .emp')?.textContent;c('[data-dt=research]');o.research=n();c('[data-dt=etf]');o.etf=n();c('[data-dt=breaking]');o.breaking=n();c('[data-dt=all]');
     document.querySelector('#deskFeed .dk [data-dmk=posted]').click();o.afterPost=n();o.ls=JSON.parse(localStorage.rptDesk).m;c('[data-ds=posted]');o.posted=n();c('[data-ds=new]');
     document.querySelector('#deskFeed .dk [data-dmk=skipped]').click();c('[data-ds=skipped]');o.skipped=n();c('[data-ds=any]');o.any=n().length;return o});
-   ok(f.chips==='link:1,btc:3,macro:0,crypto:0,breaking:0,etf:2,research:2,all:4','filter counts leave the held card out',f.chips);
-   ok(f.link.join()===KL&&f.macro.length===0&&f.research.join()===[KL,KE].join()&&f.etf.join()===[KL,KE].join()&&f.breaking.length===0,'filters: LINK, macro (empty, the card is held), research, ETF / flows, breaking',f);
-   ok(f.afterPost.length===3&&f.ls[KL]?.st==='posted'&&f.posted.join()===KL&&f.skipped.join()===KE&&f.any===4,'Mark posted / Skip: stored in localStorage, status filters follow',f);
+   ok(f.chips==='link:1,btc:3,macro:1,crypto:0,breaking:0,etf:2,research:2,all:5','filter counts: LINK 1, BTC 3, macro 1, ETF 2, research 2, all 5',f.chips);
+   ok(f.link.join()===KL&&f.macro.join()===KF&&f.research.join()===[KL,KE].join()&&f.etf.join()===[KL,KE].join()&&f.breaking.length===0,'filters: LINK, macro (the 2-year yield card), research, ETF / flows, breaking',f);
+   ok(f.afterPost.length===4&&f.ls[KL]?.st==='posted'&&f.posted.join()===KL&&f.skipped.join()===KE&&f.any===5,'Mark posted / Skip: stored in localStorage, status filters follow',f);
    await pg.reload({waitUntil:'domcontentloaded'});await pg.waitForFunction(()=>window.RP_READY,{timeout:120000}).catch(()=>{});await pg.evaluate(()=>tab('studio'));await pg.waitForSelector('#desk .fl',{timeout:30000}).catch(()=>{});await pg.evaluate(()=>DESKP);
    const r=await pg.evaluate(()=>({f:JSON.parse(localStorage.rptDesk).f,keys:[...document.querySelectorAll('#deskFeed .dk')].map(e=>e.dataset.dkey+':'+e.dataset.st)}));
    ok(r.f.st==='any'&&r.keys.includes(KL+':posted')&&r.keys.includes(KE+':skipped'),'marks and filters survive a reload',r);
@@ -160,10 +161,26 @@ for(const [w,h] of [[390,844],[1280,900]]){
  // (2) served-file variants: a broken card is hidden and listed; held cards are hidden; held without a reason is blocked
  if(w===390){const bad=clone(FIX);const s3=bad.refills[0].stories.s3;s3.angles[1].text='Rates up #macro';delete s3.visual.img;
   const {pg}=await open(w,h,bad);const g=await pg.evaluate(()=>({keys:[...document.querySelectorAll('#deskFeed .dk')].map(e=>e.dataset.dkey),qcf:[...document.querySelectorAll('.qcf .qi')].map(e=>e.dataset.qcf+' '+e.textContent)}));
-  ok(JSON.stringify(g.keys)===JSON.stringify([KL,KE,KS])&&g.qcf.length===1&&g.qcf[0].startsWith(KO)&&/hashtag/.test(g.qcf[0])&&/no chart image/.test(g.qcf[0]),'a failing card is hidden from the feed and its reasons listed in the QC-failed panel',g);await pg.close()}
+  ok(JSON.stringify(g.keys)===JSON.stringify([KL,KE,KS,KF])&&g.qcf.length===1&&g.qcf[0].startsWith(KO)&&/hashtag/.test(g.qcf[0])&&/no chart image/.test(g.qcf[0]),'a failing card is hidden from the feed and its reasons listed in the QC-failed panel',g);await pg.close()}
  if(w===390){const hf=clone(FIX);const S=hf.refills[0].stories;S.s2.held=true;S.s2.hold_reason='test hold';S.s3.held=true;delete S.s3.hold_reason;
   const {pg}=await open(w,h,hf);const g=await pg.evaluate(()=>({keys:[...document.querySelectorAll('#deskFeed .dk')].map(e=>e.dataset.dkey),qcf:[...document.querySelectorAll('.qcf .qi')].map(e=>e.dataset.qcf+' '+e.textContent),all:document.querySelector('#desk').textContent.includes('test hold')}));
-  ok(JSON.stringify(g.keys)===JSON.stringify([KL,KE])&&g.qcf.length===1&&g.qcf[0].startsWith(KO)&&/hold_reason/.test(g.qcf[0])&&!g.all,'held cards are hidden from the feed; a held card without a hold_reason fails QC and is listed as blocked',g);await pg.close()}
+  ok(JSON.stringify(g.keys)===JSON.stringify([KL,KE,KF])&&g.qcf.length===1&&g.qcf[0].startsWith(KO)&&/hold_reason/.test(g.qcf[0])&&!g.all,'held cards are hidden from the feed; a held card without a hold_reason fails QC and is listed as blocked',g);await pg.close()}
+
+ // (2b) live refills from the Worker KV path (window.RP_DESK_KV, edge-cached about 60 s) with a fallback to desk/cards.json
+ if(w===390){const T0=Date.parse(RF.run_at)||Date.now(),mkS=(s,f)=>{const c=clone(s);f&&f(c);return c},S=FIX.refills[0].stories;
+  const kvRefill=(ts,stories)=>Object.assign(clone(FIX.refills[0]),{ts,run_at:new Date(ts).toISOString(),sample:false,sample_band:undefined,sample_banner:undefined,stories});
+  const KB='btc-recency-new-20261216',KA='btc-recency-old-20261215',KH='btc-held-test-20261216';
+  const old=kvRefill(T0-3600e3,{s1:S.s1,a:mkS(S.s2,c=>{c.key=KA;c.order=50}),dup:mkS(S.s2,c=>{c.title='OLD duplicate of Strategy'})});
+  const nw=kvRefill(T0,{s4:S.s4,s3:S.s3,s5:S.s5,b:mkS(S.s2,c=>{c.key=KB;c.order=99}),dupnew:S.s2,h:mkS(S.s3,c=>{c.key=KH;c.held=true;c.hold_reason='test hold'})});
+  const feed=async(kv)=>{const {pg,pe}=await open(w,h,FIX,kv);const g=await pg.evaluate(()=>({keys:[...document.querySelectorAll('#deskFeed .dk')].map(e=>e.dataset.dkey),src:document.querySelector('.dst')?.dataset.src,st:document.querySelector('.dst')?.textContent,all:document.querySelector('#desk').textContent,band:!!document.querySelector('.sam'),t:[...document.querySelectorAll('#deskFeed .dk h3,#deskFeed .dk .ttl')].map(e=>e.textContent).join('|')}));const o={g,pe,kvReq:pg.kvReq,fileReq:pg.fileReq};await pg.close();return o};
+  const a=await feed({body:{schema:'rp-wire-desk/1',refills:[old,nw]}});
+  ok(a.g.src==='kv'&&a.fileReq.length===0&&a.kvReq.length===1&&a.kvReq[0]===KVU&&!a.pe.length,'KV: with RP_DESK_KV set the live refills are read once, with no cache-busting query, and desk/cards.json is not fetched',{src:a.g.src,kvReq:a.kvReq,fileReq:a.fileReq,pe:a.pe});
+  ok(JSON.stringify(a.g.keys)===JSON.stringify([KL,KE,KS,KB,KA,KO,KF]),'KV: sorted LINK, BTC (score, then recency, then order), macro; held card dropped; a key in two refills shown once, from the newest',a.g.keys);
+  ok(!a.g.all.includes('OLD duplicate')&&!a.g.all.includes('test hold')&&!a.g.band&&!/live feed unavailable/.test(a.g.st),'KV: the held card and its reason are not shown; no sample band on live refills; no fallback notice',a.g.st);
+  const bad=[['HTTP 500',{status:500,body:'oops'}],['not JSON',{body:'<html>nope'}],['no refills',{body:{refills:[]}}],['bad shape',{body:{refills:[{stories:'x'}]}}],['network error',{mode:'abort'}]];
+  for(const [n,k] of bad){const r=await feed(k);
+   ok(r.g.src==='file'&&r.fileReq.length===1&&JSON.stringify(r.g.keys)===JSON.stringify(ORDER)&&/live feed unavailable/.test(r.g.st)&&!r.pe.length,`KV fallback (${n}): the app shows desk/cards.json (all 5 cards) with a notice`,{src:r.g.src,keys:r.g.keys,st:r.g.st,pe:r.pe})}
+  const nk=await open(w,h,FIX);ok(nk.pg.kvReq.length===0&&(await nk.pg.evaluate(()=>document.querySelector('.dst')?.dataset.src))==='file','KV: with RP_DESK_KV unset (the shipped default) only desk/cards.json is read',nk.pg.kvReq);await nk.pg.close()}
  // (3) card controls on a live (non-preview) refill: Crypto chip, Lead tag, Find on X, header Copy, Open in X, Mark posted text
  if(w===390){const LV=clone(FIX),rf=LV.refills[0];rf.sample=false;delete rf.sample_band;delete rf.sample_banner;
   const cs=clone(rf.stories.s3);cs.key='crypto-eth-etf-flows-20261210';cs.topic='CRYPTO';cs.title='Other crypto control card';cs.order=6;cs.search='ether ETF flows Farside';cs.header='Ether funds';cs.sources=[{url:'https://example.org/eth',title:'OKX example feed'}];cs.primary_source_url='https://example.org/eth';cs.reply='Source: https://example.org/eth';rf.stories.s6=cs;
@@ -177,12 +194,12 @@ for(const [w,h] of [[390,844],[1280,900]]){
    o.fx=[...document.querySelectorAll('#deskFeed .dk')].map(e=>({k:e.dataset.dkey,q:!!e.querySelector('.qt a[href*="x.com/okx"]'),f:e.querySelector('[data-dfx] a')?.getAttribute('href')||null,t:e.querySelector('[data-dfx] a')?.textContent||null,tg:e.querySelector('[data-dfx] a')?.target}));
    o.hl=[...document.querySelectorAll('#deskFeed .dk')].map(e=>({k:e.dataset.dkey,h:e.querySelector('[data-dht]')?.textContent,cp:!!e.querySelector('[data-dch]')}));return o});
   ok(!pe.length,'controls: no page errors',pe);
-  ok(Z.chips.join()==='link:1,btc:4,macro:0,crypto:1,breaking:0,etf:3,research:2,all:6'&&!Z.banner&&!Z.band,'Crypto filter chip: after Macro, counts per type (the control card key says etf flows, so it also counts under ETF / flows); no preview banner or band on a live refill',Z);
-  ok(Z.crypto.join()==='crypto-eth-etf-flows-20261210'&&Z.all===6,'Crypto filter shows only the other-crypto card',Z);
+  ok(Z.chips.join()==='link:1,btc:4,macro:1,crypto:1,breaking:0,etf:3,research:2,all:7'&&!Z.banner&&!Z.band,'Crypto filter chip: after Macro, counts per type (the control card key says etf flows, so it also counts under ETF / flows); no preview banner or band on a live refill',Z);
+  ok(Z.crypto.join()==='crypto-eth-etf-flows-20261210'&&Z.all===7,'Crypto filter shows only the other-crypto card',Z);
   ok(Z.lead.join()===KL&&Z.leadText==='Lead','Lead tag on the order 1 story only',Z);
   const SRC=Object.fromEntries(Object.values(LV.refills[0].stories).map(x=>[x.key,x]));
-  ok(Z.fx.every(x=>SRC[x.k].quote?.url?(x.f===null&&x.q):(x.f==='https://x.com/search?q='+encodeURIComponent(SRC[x.k].search)+'&src=typed_query&f=live'&&x.t==='Find on X'&&x.tg==='_blank'))&&Z.fx.filter(x=>x.f).length===5,'Find on X: an x.com search URL built from the card search line, only when there is no confirmed quote',Z.fx);
-  ok(Z.hl.length===6&&Z.hl.every(x=>x.cp&&x.h===SRC[x.k].header),'header: shown on every card with its own Copy',Z.hl);
+  ok(Z.fx.every(x=>SRC[x.k].quote?.url?(x.f===null&&x.q):(x.f==='https://x.com/search?q='+encodeURIComponent(SRC[x.k].search)+'&src=typed_query&f=live'&&x.t==='Find on X'&&x.tg==='_blank'))&&Z.fx.filter(x=>x.f).length===6,'Find on X: an x.com search URL built from the card search line, only when there is no confirmed quote',Z.fx);
+  ok(Z.hl.length===7&&Z.hl.every(x=>x.cp&&x.h===SRC[x.k].header),'header: shown on every card with its own Copy',Z.hl);
   const K='btc-quote-control-20261210',K3=KL;
   const X=await pg.evaluate(async(K,K3)=>{const q=(k,s)=>document.querySelector('#deskFeed .dk[data-dkey="'+k+'"] '+s),o={};
    q(K,'[data-dch]').click();await new Promise(r=>setTimeout(r,50));o.hdrClip=window.__clip;

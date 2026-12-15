@@ -2270,6 +2270,14 @@ function etfDom(L){if(!L||!L.funds||!L.total)return null;let best=null;for(const
 // word rules from BANNED_WORDS); a card with any error is hidden from the feed and listed under "QC failed". Marks (posted / skipped) live in
 // localStorage.rptDesk until the desk has a database. Missing values show "—". USD only, UTC only. Nothing here posts: Open in X only pre-fills.
 const DESK_URL='./desk/cards.json';
+// 16 Dec: live refills. window.RP_DESK_KV = public read URL of the RPT_WIRE refills (the Worker serves the KV value with Cache-Control max-age about 60 s, so the browser/edge cache does the throttling:
+// no cache-busting query here). Empty (the default) = off: desk/cards.json only. Any failure of the live read (network, non-200, bad JSON, no refill, 5 s timeout) falls back to desk/cards.json.
+const DESK_KV=()=>String(window.RP_DESK_KV||'');
+const deskRefillsOf=j=>Array.isArray(j&&j.refills)?j.refills:(j&&j.stories&&typeof j.stories==='object'?[j]:[]);
+async function deskGet(url,opt,ms){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);try{const r=await fetch(url,Object.assign({signal:ac.signal},opt));if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
+async function deskSource(){const u=DESK_KV();let kvErr=null;
+  if(u){try{const j=await deskGet(u,{},5000),R=deskRefillsOf(j);if(!R.length||!R.every(rf=>rf&&typeof rf==='object'&&rf.stories&&typeof rf.stories==='object'))throw new Error('no refills');return{j,src:'kv',kvErr:null}}catch(e){kvErr=String(e.message||e)}}
+  const j=await deskGet(DESK_URL+'?v='+Date.now(),{cache:'no-store'},15000);return{j,src:'file',kvErr}}
 const DESK_TOPIC={LINK:0,BTC:1,MACRO:2,CRYPTO:3};// RP's priority (30 Nov): LINK, then BTC, then macro, then other market news
 const DESK_TYPES=[['link','LINK'],['btc','BTC'],['macro','Macro'],['crypto','Crypto'],['breaking','Breaking'],['etf','ETF / flows'],['research','Research'],['all','All']];
 const DESK_ST=[['new','New'],['posted','Posted'],['skipped','Skipped'],['any','All']];
@@ -2283,12 +2291,13 @@ function deskTypes(s){if(Array.isArray(s.desk_types))return s.desk_types;const t
   if(/\betfs?\b|\bflows?\b/i.test(tx.replace(/-/g,' ')))t.push('etf');if(/research/i.test(L)||/^Research:/.test(s.title||''))t.push('research');return t}
 function deskLanes(s){return String(s.lane||'').split('+').map(x=>x.trim()).filter(Boolean).map(x=>/^BREAKING/i.test(x)?['brk','BREAKING']:[ 'ln',x.replace(/-lane$/i,'').replace(/-LANE$/,' lane').replace(/^./,c=>c.toUpperCase())])}
 function deskFindX(s){const q=String(s.search||s.title||'').trim();return'https://x.com/search?q='+encodeURIComponent(q)+'&src=typed_query&f=live'}
-function deskLoad(force){if(DESKP&&!force)return DESKP;DESKP=fetch(DESK_URL+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(j=>{
-  const R=Array.isArray(j.refills)?j.refills:(j.stories?[j]:[]);const V=window.DeskValidate,cards=[],failed=[],held=[];
-  R.forEach((rf,ri)=>{const at=+rf.ts||Date.parse(rf.run_at)||0;Object.entries(rf.stories||{}).forEach(([sid,s])=>{const c={id:(s.key||sid)+'@'+ri,sid,story:s,refill:rf,at,sample:!!(rf.sample||s.sample),types:deskTypes(s)};
+function deskLoad(force){if(DESKP&&!force)return DESKP;DESKP=deskSource().then(({j,src,kvErr})=>{
+  // newest refill first; a story key that appears in several refills is shown once, from the newest
+  const R=deskRefillsOf(j).slice().sort((a,b)=>((+b.ts||Date.parse(b.run_at)||0)-(+a.ts||Date.parse(a.run_at)||0)));const V=window.DeskValidate,cards=[],failed=[],held=[],seen=new Set();
+  R.forEach((rf,ri)=>{const at=+rf.ts||Date.parse(rf.run_at)||0;Object.entries(rf.stories||{}).forEach(([sid,s])=>{if(s&&s.key){if(seen.has(s.key))return;seen.add(s.key)}const c={id:(s.key||sid)+'@'+ri,sid,story:s,refill:rf,at,sample:!!(rf.sample||s.sample),types:deskTypes(s)};
     c.res=V?V.validateCard(s,BANNED_WORDS):{ok:false,errors:[{field:'validator',msg:'validator did not load'}],checks:[]};if(c.res.ok&&s.held===true){held.push(c);return}(c.res.ok?cards:failed).push(c)})});
   const all=cards.concat(failed);cards.forEach(c=>c.rep=V.repeatCheck(c,all.concat(deskMarkCards()),Date.now()));
-  DESK={cards,failed,held,refills:R,err:null,loaded:true}}).catch(e=>{DESK={cards:[],failed:[],held:[],refills:[],err:String(e.message||e),loaded:true}}).then(()=>{if(TAB==='studio')renderDesk()});return DESKP}
+  DESK={cards,failed,held,refills:R,err:null,loaded:true,src,kvErr}}).catch(e=>{DESK={cards:[],failed:[],held:[],refills:[],err:String(e.message||e),loaded:true,src:null,kvErr:null}}).then(()=>{if(TAB==='studio')renderDesk()});return DESKP}
 function deskMarkCards(){const o=deskLS();return Object.entries(o.m).filter(([,m])=>m.st==='posted').map(([k,m])=>({id:'mark:'+k,at:m.at,story:{key:k,topic:m.topic,title:m.title,sources:(m.src||[]).map(url=>({url}))}}))}
 function deskStatus(c){const m=deskLS().m[c.story.key];return m?m.st:(c.story.status==='posted'||c.story.status==='skipped'?c.story.status:'new')}
 function deskSort(a,b){const ta=DESK_TOPIC[a.story.topic]??9,tb=DESK_TOPIC[b.story.topic]??9;if(ta!==tb)return ta-tb;const sa=a.story.score?.total??0,sb=b.story.score?.total??0;if(sa!==sb)return sb-sa;if(a.at!==b.at)return b.at-a.at;return(a.story.order??99)-(b.story.order??99)}
@@ -2341,7 +2350,7 @@ function renderDesk(){const box=$('#desk');if(!box)return;if(!DESK.loaded){box.i
   const list=DESK.cards.filter(c=>(f.type==='all'||c.types.includes(f.type))&&(f.st==='any'||deskStatus(c)===f.st)).sort(deskSort);
   const open=DESK.cards.filter(c=>deskStatus(c)==='new').length;
   box.innerHTML=`<div class="dh"><h2>Post room</h2><span class="sub">Ready posts for @RPTIME · LINK first, then BTC, macro, the rest</span></div>
-  <div class="dst"><span class="dot${DESK.err?' off':''}"></span>${DESK.err?`<b>Cards unavailable</b> (${esc(DESK.err)})`:`Refill <b>${esc(deskUTC(rf.run_at))}</b> · <b>${DESK.cards.length}</b> ready · <b>${open}</b> open${DESK.failed.length?` · <b style="color:var(--rd)">${DESK.failed.length}</b> QC failed`:''}`}</div>
+  <div class="dst" data-src="${DESK.src||''}"><span class="dot${DESK.err||DESK.kvErr?' off':''}"></span>${DESK.err?`<b>Cards unavailable</b> (${esc(DESK.err)})`:`Refill <b>${esc(deskUTC(rf.run_at))}</b> · <b>${DESK.cards.length}</b> ready · <b>${open}</b> open${DESK.failed.length?` · <b style="color:var(--rd)">${DESK.failed.length}</b> QC failed`:''}${DESK.kvErr?' · <b style="color:var(--rd)">live feed unavailable</b>, showing the saved set':''}`}</div>
   ${sample?`<div class="sbn"><i>SAMPLE</i><span>${esc(DESK.refills.find(r=>r.sample&&r.sample_banner)?.sample_banner||'Samples, not for posting as is. Every figure gets refreshed on the cards you pick.')}</span></div>`:''}
   ${(rf.tape||[]).length?`<div class="tape">${rf.tape.map(t=>`<span>${esc(t.k)}<b>${esc(deskDash(t.v))}</b></span>`).join('')}</div>`:''}
   ${rf.summary?`<p class="smry">${esc(rf.summary)}</p>`:''}

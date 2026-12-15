@@ -3,24 +3,24 @@
 
 Post text, figures, sources, QC and flags are copied byte for byte; nothing is rewritten. The additions are:
   refill.sample / sample_band / sample_banner   preview wording shown in the app (data driven, no wording in index.html)
-  story.held / hold_reason                      the held card stays off the Post tab (override HOLD below)
+  story.held / hold_reason                      a card the source marks held (or HOLD names) stays off the Post tab; the source's own held flag is kept as is
   card images                                   1080x1350 renders copied from IMG_DIR; the 390x488 feed previews are made here
 The source JSON is never modified. The source's top-level `order` and `held_off_post_tab` keys are dropped: the app sorts
 by topic (LINK, BTC, macro, rest), then score, then recency, and hides cards by their own `held` field.
-Renders come from /workspace/review/chart-export/render-desk-1210.mjs (every string from visual.image_text, series from data files).
+Renders come from /workspace/post-scope/r1215/render-desk-1215.mjs (every string from visual.image_text, series from data files; locked RP Terminal template).
 Usage: python3 scripts/desk_fixture.py [SRC_JSON] [IMG_DIR]
 """
 import json, sys, os, hashlib
 from PIL import Image
-SRC = sys.argv[1] if len(sys.argv) > 1 else '/workspace/review/RP_Wire_Sample_Cards_2026-12-10.json'
-IMG = sys.argv[2] if len(sys.argv) > 2 else '/workspace/post-scope/render1210'
+SRC = sys.argv[1] if len(sys.argv) > 1 else '/workspace/review/RP_Wire_Sample_Cards_2026-12-15.json'
+IMG = sys.argv[2] if len(sys.argv) > 2 else '/workspace/post-scope/render1215'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'desk')
-# supervisor ruling, 10 Dec: the 2-year yield card stays off the Post tab for now
-HOLD = {'macro-fed-hike-2y-gap-20261209': 'awaiting CPI refresh and number check'}
-BAND = 'Preview · 10 Dec data · not final'
-BANNER = ('Preview, 10 Dec data, not final. CRYPTO GOD is still checking the numbers (the Fed hike, the OKX open interest, '
-          'the GLNK and CLNK assets, the ETF streak). The 2-year yield card is held off this tab until the CPI print (13:30 UTC) is in.')
+# 15 Dec: s5 (2-year yield, 42 bps gap) is released in the source (held: false), so nothing is held here; HOLD stays as the override hook
+HOLD = {}
+BAND = 'Approved cards · 15 Dec data · re-read before posting'
+BANNER = ('Approved cards, 15 Dec data. Figures are as of 15 Dec UTC (BTC and LINK at the 14 Dec close, the 2-year yield at the 15 Dec Treasury print). '
+          'Every figure is re-read before it is posted, so Open in X stays off on this fallback set. Live refills replace it.')
 src_raw = open(SRC, 'rb').read()
 ref = json.loads(src_raw)
 for k in ('order', 'held_off_post_tab'):
@@ -35,7 +35,7 @@ for sid, st in ref['stories'].items():
     big = os.path.basename(v['img'])
     p = os.path.join(IMG, big)
     if not os.path.exists(p):
-        sys.exit('missing render ' + p + ' (run render-desk-1210.mjs)')
+        sys.exit('missing render ' + p + ' (run render-desk-1215.mjs)')
     im = Image.open(p).convert('RGB')
     assert im.size == (1080, 1350), (big, im.size)
     im.save(os.path.join(imgdir, big), optimize=True)
@@ -44,15 +44,12 @@ for sid, st in ref['stories'].items():
     if st['key'] in HOLD:
         st['held'] = True
         st['hold_reason'] = HOLD[st['key']]
-    else:
-        st.pop('held', None)
-        st.pop('hold_reason', None)
 ref['sample'] = True
 ref['sample_band'] = BAND
 ref['sample_banner'] = BANNER
 ref.pop('sample_note', None)
 out = {'schema': 'rp-wire-desk/1',
-       'note': 'Post room fixture: the five RP WIRE sample cards (Crypto News GOD, 10 Dec 2026). Not live data; kept outside data/.',
+       'note': 'Post room fixture: the five RP WIRE cards of 15 Dec (Crypto News GOD, s1 to s5 approved). Not live data; kept outside data/.',
        'source': {'file': os.path.basename(SRC), 'sha256': hashlib.sha256(src_raw).hexdigest()},
        'refills': [ref]}
 with open(os.path.join(OUT, 'cards.json'), 'w') as fh:
