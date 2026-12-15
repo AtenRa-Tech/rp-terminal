@@ -1,0 +1,101 @@
+{
+ "note": "Test-only base card for tests/tdesk.js unit cases (the 29 Nov OKX open interest card with a primary_source_url). Not shipped, not served.",
+ "card": {
+  "order": 4,
+  "key": "btc-okx-oi-coins-20261129",
+  "topic": "BTC",
+  "title": "OKX's BTC-USDT perpetual open interest up 14% in coin terms while price fell 27%",
+  "context": "OKX BTC-USDT-SWAP open interest: 28,094 BTC at 29 Sep 16:00 UTC (daily bar stamped 28 Sep 16:00) and 31,973 BTC at 29 Nov 19:00 UTC (hourly bar stamped 18:00; OKX stamps each bar at its start, the value is the end-of-bar reading): +13.8%. BTC on Coinbase moved from $83,055 to $60,563 over the same instants (-27.1%; Kraken -27.1%). Bybit BTCUSDT OI rose 25.5% over the same window (direction only). OKX live read 31,560 BTC at 21:39 UTC.",
+  "search": "OKX BTC open interest leverage",
+  "score": {
+   "total": 8,
+   "fit": 2,
+   "fresh": 2,
+   "edge": 2,
+   "proof": 1,
+   "pull": 1,
+   "why": "Fresh 19:00 UTC reading from our feed; a contrast no news desk has"
+  },
+  "angles": [
+   {
+    "label": "Price vs positions",
+    "text": "$BTC is down 27% since late September. Open positions on OKX went the other way.\n\nOKX's BTC-USDT perpetual open interest:\nSep 29: 28,094 BTC\nNov 29: 31,973 BTC\n\nUp 14% in coin terms. I'd like to see that come down before calling this washed out."
+   },
+   {
+    "label": "One-liner",
+    "text": "$BTC down 27% since Sep 29. Open interest on OKX's BTC-USDT perpetual: up 14% in coin terms."
+   },
+   {
+    "label": "CME vs OKX",
+    "text": "Earlier I posted that CME leveraged funds cut net shorts by 82% between Sep 29 and Nov 17.\n\nOn OKX's BTC-USDT perpetual, open interest is up 14% in coin terms from Sep 29 to Nov 29.\n\nDepends where you look. I'll keep tracking both. $BTC"
+   }
+  ],
+  "pick": 0,
+  "pick_reason": "Contrast hook plus two stacked readings and a computed 14%: his format, our own data.",
+  "reply": "Source: OKX open interest https://www.okx.com/api/v5/public/open-interest",
+  "header": "Leverage stayed",
+  "sources": [
+   {
+    "title": "RP Terminal derivs.json (OKX BTC-USDT-SWAP oi_daily, oi_hourly)",
+    "url": "https://atenra-tech.github.io/rp-terminal/data/derivs.json"
+   },
+   {
+    "title": "OKX API docs: contract open interest history (bar start stamps)",
+    "url": "https://www.okx.com/docs-v5/en/"
+   },
+   {
+    "title": "OKX public open interest API (live 31,559.6 BTC at 21:39 UTC)",
+    "url": "https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP"
+   },
+   {
+    "title": "Coinbase Exchange BTC-USD 1H candles (29 Sep 16:00 open 83,054.99; 29 Nov 19:00 open 60,562.52)",
+    "url": "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600"
+   },
+   {
+    "title": "Kraken BTC/USD trades (83,054.7; 60,570.0)",
+    "url": "https://api.kraken.com/0/public/Trades?pair=XBTUSD"
+   },
+   {
+    "title": "RP on X: CME leveraged funds net short down 82% (29 Sep to 17 Nov)",
+    "url": "https://x.com/RPTIME/status/2127060250750836923"
+   }
+  ],
+  "qc": {
+   "numbers": "OI +13.81% (OKX); price -27.08% Coinbase, -27.07% Kraken, matched instants",
+   "narrative": "Single venue named as OKX's BTC-USDT perpetual; no claim about who holds positions",
+   "sources": "Primary: OKX (feed + live API); Coinbase and Kraken for price; Bybit direction only",
+   "flags": [
+    "CHECK BEFORE POSTING: OKX is the only source for the OI levels (our feed and the live API are the same venue); Bybit backs the direction only (+25.5% over the same window)",
+    "CHECK BEFORE POSTING: OI is falling intraday (31,560 BTC at 21:39 UTC): re-read before posting",
+    "NOTE: Start date 29 Sep chosen to match RP's CME post window; flag cherry-pick risk to supervisor",
+    "NOTE: Angle C references RP's own earlier post; its 82% covers 29 Sep to 17 Nov only"
+   ],
+   "flags_check": [
+    "OKX is the only source for the OI levels (our feed and the live API are the same venue); Bybit backs the direction only (+25.5% over the same window)",
+    "OI is falling intraday (31,560 BTC at 21:39 UTC): re-read before posting"
+   ],
+   "flags_notes": [
+    "Start date 29 Sep chosen to match RP's CME post window; flag cherry-pick risk to supervisor",
+    "Angle C references RP's own earlier post; its 82% covers 29 Sep to 17 Nov only"
+   ]
+  },
+  "status": "new",
+  "posted_angle": null,
+  "lane": "fast",
+  "visual": {
+   "kind": "chart (our data)",
+   "file": "/workspace/review/rp-wire-samples/card4_okx_oi_chart.png",
+   "desc": "OKX BTC-USDT-SWAP OI in BTC, 180 days by reading time, markers 28,094 and 31,973, '+14%' hero, price -27% caption. Superseded: RP X renders the final chart with the RP Terminal template.",
+   "img": "desk/img/card4-oi-price-29sep-29nov-1080x1350.png",
+   "img_sm": "desk/img/feed-card4-oi-price-29sep-29nov-390x488.png",
+   "download": "rptime-card4-oi-price-29sep-29nov-1080x1350.png"
+  },
+  "timing": {
+   "primary": "OKX OI reading 29 Nov 19:00 UTC (00:30 IST, 30 Nov; bar stamped 18:00)",
+   "desk": "21:15 UTC (02:45 IST, 30 Nov): derivs.json updated 20:57:32 UTC, live after 21:08 deploy",
+   "first_big": "None (own analysis)",
+   "verdict": "About 2h15m after the reading because of our refresh cadence; reading OKX's API directly would cut it to minutes."
+  },
+  "primary_source_url": "https://www.okx.com/api/v5/public/open-interest"
+ }
+}

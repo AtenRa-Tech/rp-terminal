@@ -1,0 +1,680 @@
+{
+ "schema": "rp-wire-desk/1",
+ "note": "Post room fixture: the five RP WIRE cards of 15 Dec (Crypto News GOD, s1 to s5 approved). Not live data; kept outside data/.",
+ "source": {
+  "file": "RP_Wire_Sample_Cards_2026-12-15.json",
+  "sha256": "13ae46f73ce6c6e3b35ec2363d3d7dbf876b590c9cc8cb32194daf2f2ec6cc9e"
+ },
+ "refills": [
+  {
+   "ts": 1797368040000,
+   "run_at": "2026-12-15T20:54Z",
+   "label": "Tue 15 Dec re-price of the 10 Dec set (built 15 Dec about 18:25 to 19:00 UTC)",
+   "summary": "Strategy holds 853,500 BTC at a $75,392 average (8-K, 14 Dec) and BTC is 40.0% under it; the two US LINK ETFs hold about $121M; the Fed range is 4.00% to 4.25% and the 2-year sits 42 bps above the top (released card); OKX BTC open interest is up 9.8% while price fell 45.8%; the 10 day ETF outflow streak of 17 Nov to 1 Dec is still the fastest 8+ day streak by pace.",
+   "tape": [
+    {
+     "k": "BTC",
+     "v": "$45.7K"
+    },
+    {
+     "k": "LINK",
+     "v": "$6.89"
+    },
+    {
+     "k": "US 2Y",
+     "v": "4.67%"
+    },
+    {
+     "k": "Fed range",
+     "v": "4.00% to 4.25%"
+    },
+    {
+     "k": "ETF streak",
+     "v": "10 days, -$4.18B, ended 1 Dec"
+    }
+   ],
+   "tape_asof": "BTC and LINK: Coinbase UTC daily close 14 Dec 2026; US 2Y: Treasury par curve 15 Dec; Fed range: FOMC 9 Dec; ETF streak: Farside, 17 Nov to 1 Dec (rows to 14 Dec)",
+   "stories": {
+    "s1": {
+     "order": 1,
+     "key": "link-etf-assets-fidelity-s1-20261215",
+     "topic": "LINK",
+     "title": "US spot LINK ETFs hold about $121M across two funds, after Fidelity's 25 Nov filing",
+     "context": "Fidelity's S-1 for a spot LINK ETF (filed Wed 25 Nov) is still the only filing under its CIK on SEC EDGAR as of 15 Dec about 18:30 UTC: no amendment, no listing. The two live US spot LINK ETFs: GLNK $88,363,828 AUM (Grayscale, data as of 14 Dec) and CLNK $33.08M net assets (Bitwise, data as of 14 Dec), $121.44M together. Both pages read 15 Dec about 18:30 UTC. CryptoETF.today (second source) shows net assets $121.4M. No earlier total is quoted: the 10 Dec reads cannot be re-fetched from an archive.",
+     "search": "Fidelity Chainlink ETF S-1 GLNK CLNK",
+     "score": {
+      "total": 8,
+      "fit": 2,
+      "fresh": 1,
+      "edge": 2,
+      "proof": 2,
+      "pull": 1,
+      "why": "Issuer pages read 15 Dec; both ETFs against the Fidelity filing date"
+     },
+     "angles": [
+      {
+       "label": "Two funds, about $121M",
+       "text": "The two live US spot $LINK ETFs hold about $121M across both funds, per Grayscale and Bitwise.\n\nGLNK: $88.36M (Grayscale, 14 Dec)\nCLNK: $33.08M (Bitwise, 14 Dec)\n\nFidelity filed for a spot LINK ETF on 25 Nov. No amendment to its S-1 on SEC EDGAR as of 15 Dec."
+      },
+      {
+       "label": "One-liner",
+       "text": "Two US spot $LINK ETFs hold about $121M: GLNK $88.36M, CLNK $33.08M, both 14 Dec. Fidelity's S-1 is dated 25 Nov."
+      },
+      {
+       "label": "In coins",
+       "text": "In coin terms, the two US spot $LINK ETFs hold about 17.3M LINK.\n\nGLNK: 12.58M LINK (Grayscale, 14 Dec)\nCLNK: 4.69M LINK (Bitwise, 14 Dec)\n\nFidelity filed its own spot LINK ETF S-1 on 25 Nov."
+      }
+     ],
+     "pick": 0,
+     "pick_reason": "Two stacked LINK figures from the issuer pages: the mix behind his top posts.",
+     "reply": "Sources: Grayscale GLNK page (AUM, 14 Dec) https://etfs.grayscale.com/glnk and Bitwise CLNK page (net assets, 14 Dec) https://www.bitwiseetfs.com/single-asset/clnk",
+     "header": "About $121M, two funds",
+     "primary_source_url": "https://etfs.grayscale.com/glnk",
+     "first_hand": false,
+     "sources": [
+      {
+       "title": "Grayscale GLNK issuer page (AUM $88,363,828, data 14 Dec 2026)",
+       "url": "https://etfs.grayscale.com/glnk",
+       "primary": true
+      },
+      {
+       "title": "Bitwise CLNK issuer page (net assets $33.08M, data 14 Dec 2026)",
+       "url": "https://www.bitwiseetfs.com/single-asset/clnk"
+      },
+      {
+       "title": "SEC EDGAR: Fidelity spot Chainlink ETF Form S-1 (25 Nov 2026)",
+       "url": "https://www.sec.gov/Archives/edgar/data/2166611/000119312526477751/d85304ds1.htm"
+      },
+      {
+       "title": "SEC EDGAR submissions API: Fidelity Chainlink Fund filing list (S-1 only, read 15 Dec)",
+       "url": "https://data.sec.gov/submissions/CIK0002166611.json"
+      },
+      {
+       "title": "CryptoETF.today: Chainlink ETF flows (2 US spot ETFs, net assets $121.4M, no flow 14 Dec)",
+       "url": "https://cryptoetf.today/en/chainlink-etf-flows"
+      },
+      {
+       "title": "The Block: Fidelity files for spot Chainlink ETF with planned Nasdaq listing",
+       "url": "https://www.theblock.co/news/business/2026-11-25-fidelity-chainlink-etf-nasdaq-listing-446735"
+      }
+     ],
+     "qc": {
+      "numbers": "GLNK $88.36M, CLNK $33.08M issuer pages 14 Dec; $121.44M summed",
+      "narrative": "No before and after claim; no approval or date claim for Fidelity",
+      "sources": "Primary: Grayscale, Bitwise pages, SEC S-1 and filing list; CryptoETF.today second",
+      "flags": [
+       "CHECK BEFORE POSTING: GLNK and CLNK AUM move daily and the pages update after close: re-read both before posting",
+       "CHECK BEFORE POSTING: Coin counts (angle C) come from the same two issuer pages; no second source for the LINK in trust",
+       "NOTE: FLNK is a placeholder ticker in the S-1; not used in post text",
+       "NOTE: Dates now match: both issuers show data as of 14 Dec",
+       "NOTE: No 'was' comparison: the 10 Dec reads (about $129M) cannot be re-fetched, so no change figure is printed",
+       "NOTE: Old angle C (FBTC yardstick, Farside only) dropped: single source, replaced by the coin-count angle",
+       "NOTE: Grayscale page returns a bot check (HTTP 429) to curl; read with the web fetch tool"
+      ],
+      "flags_check": [
+       "GLNK and CLNK AUM move daily and the pages update after close: re-read both before posting",
+       "Coin counts (angle C) come from the same two issuer pages; no second source for the LINK in trust"
+      ],
+      "flags_notes": [
+       "FLNK is a placeholder ticker in the S-1; not used in post text",
+       "Dates now match: both issuers show data as of 14 Dec",
+       "No 'was' comparison: the 10 Dec reads (about $129M) cannot be re-fetched, so no change figure is printed",
+       "Old angle C (FBTC yardstick, Farside only) dropped: single source, replaced by the coin-count angle",
+       "Grayscale page returns a bot check (HTTP 429) to curl; read with the web fetch tool"
+      ]
+     },
+     "status": "new",
+     "posted_angle": null,
+     "lane": "research",
+     "visual": {
+      "kind": "hero number",
+      "file": "/workspace/review/rp-wire-samples/card1_link_etf_hero_1215.png",
+      "desc": "~$121M hero (GLNK $88.36M + CLNK $33.08M, both 14 Dec, issuer pages), S-1 date 25 Nov. Preview only: RP X renders the final image. Text strings: figures.json IMAGE_TEXT.card1_link_etf_hero.",
+      "img": "desk/img/card1-link-etf-hero-1215-1080x1350.png",
+      "img_sm": "desk/img/feed-card1-link-etf-hero-1215-390x488.png",
+      "download": "rptime-card1-link-etf-hero-1215-1080x1350.png",
+      "image_text": {
+       "subtitle": "US spot LINK ETFs",
+       "headline": "about $121M in assets, two funds",
+       "glnk": "$88.36M",
+       "glnk_label": "GLNK",
+       "glnk_sub": "Grayscale, 14 Dec",
+       "clnk": "$33.08M",
+       "clnk_label": "CLNK",
+       "clnk_sub": "Bitwise, 14 Dec",
+       "note": "Fidelity: S-1 filed 25 Nov, not trading",
+       "footer": "Data: Grayscale GLNK issuer page, 14 Dec; Bitwise CLNK issuer page, 14 Dec; Fidelity S-1 (25 Nov)."
+      }
+     },
+     "timing": {
+      "primary": "Grayscale GLNK page (AUM, data 14 Dec) and Bitwise CLNK page (net assets, data 14 Dec), read 15 Dec 2026 about 18:30 UTC; Fidelity S-1 filed 25 Nov",
+      "desk": "Re-priced 15 Dec 2026 (10 Dec set was 5 days old). No live-alert timing for this card",
+      "first_big": "Not checked in this re-price",
+      "verdict": "Research post, not a speed story."
+     },
+     "slug": "link",
+     "asof": [
+      "GLNK $88,363,828 AUM (non-GAAP) and 12,582,322.73 LINK: Grayscale GLNK page, data dated 14 Dec 2026 (US close); page read 15 Dec about 18:30 UTC. Issuer publishes no time of day",
+      "CLNK $33.08M net assets and 4,687,634.03 LINK: Bitwise CLNK page, data as of 14 Dec 2026; page read 15 Dec about 18:30 UTC",
+      "Fidelity S-1 filed 25 Nov 2026 (18:48 UTC); no amendment on EDGAR submissions API, read 15 Dec about 18:30 UTC"
+     ]
+    },
+    "s2": {
+     "order": 2,
+     "key": "btc-strategy-8k-853500-20261214",
+     "topic": "BTC",
+     "title": "Strategy's 14 Dec 8-K: 853,500 BTC at a $75,392 average cost, BTC 40.0% below it",
+     "context": "Strategy's Form 8-K filed Mon 14 Dec (SEC accession 0001193125-26-495265): 500 BTC bought 7 to 13 Dec for $23.8M ($47,590 on average), funded by MSTR stock sales; holdings 853,500 BTC as of 13 Dec at a $75,392 average cost ($64.35B in total). The 7 Dec 8-K showed 853,000 BTC at $75,409. MSTR stock sales netted $364.9M that week, of which $307.2M funded STRC repurchases. BTC spot $45,257 (Coinbase, 18:42 UTC 15 Dec; Kraken $45,256), 40.0% under that average. The 14 Dec daily close was $45,703 (39.4% under). Replaces the 7 Dec card: that 8-K is no longer the newest.",
+     "search": "Strategy 8-K 853,500 BTC",
+     "score": {
+      "total": 8,
+      "fit": 2,
+      "fresh": 1,
+      "edge": 2,
+      "proof": 2,
+      "pull": 1,
+      "why": "SEC filing named; cost vs price is our own computed figure"
+     },
+     "angles": [
+      {
+       "label": "Stack vs cost",
+       "text": "Strategy's 8-K filed 14 Dec: 853,500 $BTC held as of 13 Dec, at a $75,392 average cost.\n\nBought last week: 500 BTC at $47,590 on average\nBTC spot: $45,257 (Coinbase, 18:42 UTC 15 Dec)\n\nAbout 40.0% under its average cost. I'll be checking Monday's filing."
+      },
+      {
+       "label": "One-liner",
+       "text": "Strategy now holds 853,500 $BTC, about 4% of the 21M cap, per its 8-K filed 14 Dec (holdings as of 13 Dec)."
+      },
+      {
+       "label": "Who paid for it",
+       "text": "Strategy's 8-K, 14 Dec: last week's 500 BTC cost $23.8M, paid from MSTR stock sales.\n\nThose sales netted $364.9M. Of that, $307.2M funded STRC repurchases.\n\nHoldings: 853,500 BTC. $MSTR"
+      }
+     ],
+     "pick": 0,
+     "pick_reason": "His proven format: hook, stacked figures, one computed takeaway, a watch line.",
+     "reply": "Source: Strategy's Form 8-K on SEC EDGAR, filed 14 Dec, holdings as of 13 Dec. BTC: Coinbase spot, 18:42 UTC 15 Dec. https://www.sec.gov/Archives/edgar/data/1050446/000119312526495265/mstr-20261214.htm",
+     "header": "853,500 BTC held",
+     "primary_source_url": "https://www.sec.gov/Archives/edgar/data/1050446/000119312526495265/mstr-20261214.htm",
+     "first_hand": false,
+     "sources": [
+      {
+       "title": "SEC EDGAR: Strategy Form 8-K filed 14 Dec 2026 (853,500 BTC as of 13 Dec)",
+       "url": "https://www.sec.gov/Archives/edgar/data/1050446/000119312526495265/mstr-20261214.htm",
+       "primary": true
+      },
+      {
+       "title": "SEC EDGAR submissions API: Strategy filing list (newest 8-K is 14 Dec; read 15 Dec)",
+       "url": "https://data.sec.gov/submissions/CIK0001050446.json"
+      },
+      {
+       "title": "Strategy press: Acquires 500 BTC, Repurchases 307 Million of STRC (headline only; page body did not load)",
+       "url": "https://www.strategy.com/press/strategy-acquires-500-btc-repurchases-307-million-of-strc-increases-digital-credit-repurchase-program-by-1b"
+      },
+      {
+       "title": "SEC EDGAR: Strategy Form 8-K filed 7 Dec 2026 (853,000 BTC as of 6 Dec; prior week)",
+       "url": "https://www.sec.gov/Archives/edgar/data/1050446/000119312526488929/mstr-20261207.htm"
+      },
+      {
+       "title": "Coinbase Exchange BTC-USD ticker, spot 45,257.49 at 18:42 UTC 15 Dec",
+       "url": "https://api.exchange.coinbase.com/products/BTC-USD/ticker"
+      },
+      {
+       "title": "Kraken XBT/USD ticker, last 45,256.3 at about 18:42 UTC 15 Dec",
+       "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD"
+      }
+     ],
+     "qc": {
+      "numbers": "853,500, $75,392, 500 BTC, $23.8M match the 8-K; 40.0% computed",
+      "narrative": "No new purchase claimed; one 8-K week, cost vs spot; 'checking Monday' is intent only",
+      "sources": "Primary: SEC 8-K read in full; Strategy press headline; Coinbase, Kraken spot",
+      "flags": [
+       "CHECK BEFORE POSTING: BTC spot moves: refresh the Coinbase spot ($45,257 at 18:42 UTC 15 Dec) and recompute the 40.0% within the hour before posting",
+       "CHECK BEFORE POSTING: Monday 21 Dec 8-K may change holdings: re-read before posting if it is out",
+       "CHECK BEFORE POSTING: Second source for the 14 Dec 8-K numbers: UNVERIFIED (Strategy press page body and trade press for 14 Dec not retrieved); the SEC filing is primary",
+       "NOTE: Replaces the 7 Dec card: EDGAR checked 15 Dec, newest 8-K is 14 Dec (later filings are Form 144 only)",
+       "NOTE: Average purchase price of the week, $47,590, is the 8-K figure",
+       "NOTE: STRC line: the 8-K says $307.2M of MSTR net proceeds funded STRC repurchases (3,341,810 shares)",
+       "NOTE: Single closer 'I'll be checking Monday's filing' used once in this set"
+      ],
+      "flags_check": [
+       "BTC spot moves: refresh the Coinbase spot ($45,257 at 18:42 UTC 15 Dec) and recompute the 40.0% within the hour before posting",
+       "Monday 21 Dec 8-K may change holdings: re-read before posting if it is out",
+       "Second source for the 14 Dec 8-K numbers: UNVERIFIED (Strategy press page body and trade press for 14 Dec not retrieved); the SEC filing is primary"
+      ],
+      "flags_notes": [
+       "Replaces the 7 Dec card: EDGAR checked 15 Dec, newest 8-K is 14 Dec (later filings are Form 144 only)",
+       "Average purchase price of the week, $47,590, is the 8-K figure",
+       "STRC line: the 8-K says $307.2M of MSTR net proceeds funded STRC repurchases (3,341,810 shares)",
+       "Single closer 'I'll be checking Monday's filing' used once in this set"
+      ]
+     },
+     "status": "new",
+     "posted_angle": null,
+     "lane": "fast",
+     "visual": {
+      "kind": "hero number",
+      "file": "/workspace/review/rp-wire-samples/card2_strategy_hero_1215.png",
+      "desc": "853,500 BTC hero, $75,392 average cost, BTC $45,257 (Coinbase spot, 18:42 UTC 15 Dec). Preview only: RP X renders the final image with the RP Terminal template. Text strings: figures.json IMAGE_TEXT.card2_strategy_hero.",
+      "img": "desk/img/card2-strategy-hero-1215-1080x1350.png",
+      "img_sm": "desk/img/feed-card2-strategy-hero-1215-390x488.png",
+      "download": "rptime-card2-strategy-hero-1215-1080x1350.png",
+      "image_text": {
+       "subtitle": "Strategy holdings, 14 Dec 8-K",
+       "headline": "40.0% under cost",
+       "holdings_label": "Holdings, 13 Dec",
+       "holdings": "853,500 BTC",
+       "avg_cost_label": "Average cost",
+       "avg_cost": "$75,392",
+       "btc_label": "BTC spot, 18:42 UTC 15 Dec",
+       "btc": "$45,257",
+       "legend": "Coinbase BTC-USD daily close",
+       "chart_line_label": "Strategy average cost $75,392",
+       "chart_gap_label": "40.0% under",
+       "chart_end_label": "$45,257 spot, 18:42 UTC 15 Dec",
+       "x_axis": "1 Sep, 1 Oct, 1 Nov, 15 Dec",
+       "footer": "Data: Strategy 8-K, 14 Dec (holdings as of 13 Dec); Coinbase BTC-USD spot, 18:42 UTC 15 Dec."
+      }
+     },
+     "timing": {
+      "primary": "Strategy 8-K filed Mon 14 Dec 2026 (accession 0001193125-26-495265); holdings as of Sun 13 Dec",
+      "desk": "Re-priced 15 Dec 2026 (10 Dec set was 5 days old); the filing is 1 day old. No live-alert timing for this card",
+      "first_big": "Not checked in this re-price",
+      "verdict": "Not a speed story. The edge is cost basis against price with the filing named."
+     },
+     "slug": "strategy",
+     "asof": [
+      "853,500 BTC, $75,392 average cost, 500 BTC at $47,590, $23.8M, $364.9M, $307.2M: Strategy 8-K filed 14 Dec 2026 (13:00 UTC), holdings as of 13 Dec 2026 end of day; read 15 Dec about 18:30 UTC",
+      "BTC spot $45,257: Coinbase Exchange BTC-USD ticker, 18:42 UTC 15 Dec",
+      "40.0% under cost: computed from the two figures above at 18:42 UTC 15 Dec"
+     ]
+    },
+    "s3": {
+     "order": 3,
+     "key": "btc-okx-oi-coins-20261215",
+     "topic": "BTC",
+     "title": "OKX's BTC-USDT perpetual open interest up 9.8% in coin terms while price fell 45.8%",
+     "context": "OKX BTC-USDT-SWAP open interest: 28,094 BTC at 29 Sep 16:00 UTC (daily bar stamped 28 Sep 16:00) and 30,845 BTC at 15 Dec 18:00 UTC (hourly bar stamped 17:00; OKX stamps each bar at its start, the value is the end-of-bar reading): +9.8%. In USD notional $2.33B to $1.39B (-40.5%). BTC on Coinbase moved from $83,054.99 to $44,974.35 over the same instants (-45.8%). Bybit BTCUSDT OI rose about 25% from 29 Sep 00:00 UTC to 15 Dec 00:00 UTC (daily bars, direction only). OKX live read 30,275 BTC at 18:42 UTC on 15 Dec, after the settled 18:00 reading.",
+     "search": "OKX BTC open interest leverage",
+     "score": {
+      "total": 7,
+      "fit": 2,
+      "fresh": 1,
+      "edge": 2,
+      "proof": 1,
+      "pull": 1,
+      "why": "OKX API, 18:00 UTC reading; a contrast no news desk has"
+     },
+     "angles": [
+      {
+       "label": "Price vs positions",
+       "text": "$BTC is down 45.8% from 29 Sep 16:00 UTC to 15 Dec 18:00 UTC. Open positions on OKX went the other way.\n\nOKX's BTC-USDT perpetual open interest:\n29 Sep 16:00 UTC: 28,094 BTC\n15 Dec 18:00 UTC: 30,845 BTC\n\nUp 9.8% in coin terms. I'd like to see that come down before calling this washed out."
+      },
+      {
+       "label": "One-liner",
+       "text": "$BTC down 45.8% from 29 Sep 16:00 UTC to 15 Dec 18:00 UTC. Open interest on OKX's BTC-USDT perpetual: up 9.8% in coin terms."
+      },
+      {
+       "label": "Two units",
+       "text": "Same open interest, two units.\n\nOKX BTC-USDT perpetual, 29 Sep 16:00 UTC to 15 Dec 18:00 UTC:\nIn BTC: 28,094 to 30,845 (up 9.8%)\nIn USD: $2.33B to $1.39B (down 40%)\n\nMore coins, fewer dollars. Price made the difference. $BTC"
+      }
+     ],
+     "pick": 0,
+     "pick_reason": "Contrast hook plus two stacked readings and a computed percentage: his format, our own data.",
+     "reply": "On OKX's BTC-USDT perpetual, open interest in coin terms is up 9.8% from 29 Sep 16:00 UTC to 15 Dec 18:00 UTC while price fell 45.8%. Source: OKX https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=BTC-USDT-SWAP&period=1D&limit=100",
+     "header": "Leverage stayed",
+     "primary_source_url": "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=BTC-USDT-SWAP&period=1D&limit=100",
+     "first_hand": false,
+     "sources": [
+      {
+       "title": "OKX open interest history API, 1D bars (28,094.47 BTC, bar stamped 28 Sep 16:00 UTC)",
+       "url": "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=BTC-USDT-SWAP&period=1D&limit=100",
+       "primary": true
+      },
+      {
+       "title": "OKX open interest history API, 1H bars (30,844.88 BTC, bar stamped 15 Dec 17:00 UTC)",
+       "url": "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=BTC-USDT-SWAP&period=1H&limit=100"
+      },
+      {
+       "title": "OKX public open interest API (live 30,275 BTC at 18:42 UTC)",
+       "url": "https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP"
+      },
+      {
+       "title": "RP Terminal derivs.json (OKX BTC-USDT-SWAP oi_daily; start point cross-checked, 180 day chart line)",
+       "url": "https://atenra-tech.github.io/rp-terminal/data/derivs.json"
+      },
+      {
+       "title": "Coinbase Exchange BTC-USD 1H candles: 29 Sep 16:00 UTC open $83,054.99; 15 Dec 18:00 UTC open $44,974.35",
+       "url": "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start=2026-12-15T18:00:00Z&end=2026-12-15T19:00:00Z"
+      },
+      {
+       "title": "Bybit BTCUSDT open interest, daily (direction only)",
+       "url": "https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1d&limit=200"
+      }
+     ],
+     "qc": {
+      "numbers": "OI +9.79% (OKX); price -45.8% Coinbase; matched instants",
+      "narrative": "Single venue named as OKX's BTC-USDT perpetual; no claim about who holds positions",
+      "sources": "Primary: OKX API; Coinbase for price; Bybit direction only",
+      "flags": [
+       "CHECK BEFORE POSTING: OKX is the only source for the OI levels; Bybit backs the direction only (up about 25%)",
+       "CHECK BEFORE POSTING: OI moves hourly (30,275 BTC live at 18:42 UTC, below the 30,845 BTC reading at 15 Dec 18:00 UTC): re-read the OKX API and price before posting",
+       "NOTE: Start 29 Sep 16:00 UTC kept; end moved to the latest settled hour (15 Dec 18:00 UTC); both legs use the same window",
+       "NOTE: Percentages are rounded to one decimal from the unrounded values (9.79% and 45.85%)",
+       "NOTE: Kraken same-instant price cross-check not redone on 15 Dec: UNVERIFIED, not used",
+       "NOTE: Bybit openInterest field read as coin terms; only the direction is used"
+      ],
+      "flags_check": [
+       "OKX is the only source for the OI levels; Bybit backs the direction only (up about 25%)",
+       "OI moves hourly (30,275 BTC live at 18:42 UTC, below the 30,845 BTC reading at 15 Dec 18:00 UTC): re-read the OKX API and price before posting"
+      ],
+      "flags_notes": [
+       "Start 29 Sep 16:00 UTC kept; end moved to the latest settled hour (15 Dec 18:00 UTC); both legs use the same window",
+       "Percentages are rounded to one decimal from the unrounded values (9.79% and 45.85%)",
+       "Kraken same-instant price cross-check not redone on 15 Dec: UNVERIFIED, not used",
+       "Bybit openInterest field read as coin terms; only the direction is used"
+      ]
+     },
+     "status": "new",
+     "posted_angle": null,
+     "lane": "fast",
+     "visual": {
+      "kind": "chart (our data)",
+      "file": "/workspace/review/rp-wire-samples/card3_okx_oi_chart_1215.png",
+      "desc": "OKX BTC-USDT-SWAP OI in BTC, 180 days by reading time, markers 28,094 and 30,845, '+9.8%' hero, price -45.8% caption. Preview only: RP X renders the final chart. Text strings: figures.json IMAGE_TEXT.card3_okx_oi_chart.",
+      "img": "desk/img/card3-oi-price-29sep-15dec-1080x1350.png",
+      "img_sm": "desk/img/feed-card3-oi-price-29sep-15dec-390x488.png",
+      "download": "rptime-card3-oi-price-29sep-15dec-1080x1350.png",
+      "image_text": {
+       "subtitle": "OKX's BTC-USDT perpetual open interest vs price",
+       "left_label": "OKX's BTC-USDT perpetual",
+       "left_stat": "+9.8%",
+       "left_sub": "about +2,751 BTC",
+       "left_sub2": "$1.39B total OI value, 15 Dec 18:00 UTC",
+       "right_label": "Coinbase BTC-USD, same window",
+       "right_stat": "down 45.8%",
+       "right_sub": "from $83,055 to $44,974, 29 Sep 16:00 UTC to 15 Dec 18:00 UTC",
+       "chart1_title": "Open interest, BTC",
+       "chart1_labels": "28,094 BTC, 30,845 BTC",
+       "chart2_title": "Coinbase BTC-USD",
+       "chart2_labels": "$83,055, $44,974",
+       "x_axis": "29 Sep, 30 Oct, 15 Dec",
+       "footer": "Data: OKX's BTC-USDT perpetual, OI in BTC. Daily close-time from 29 Sep 16:00 UTC, then hourly close-time to 18:00 UTC, 15 Dec (hourly starts 15 Nov; stamp is bar open, value is close). Price: Coinbase BTC-USD."
+      }
+     },
+     "timing": {
+      "primary": "OKX OI reading 15 Dec 18:00 UTC (bar stamped 17:00); read from the OKX API 15 Dec 18:42 UTC",
+      "desk": "Re-priced 15 Dec 2026 (10 Dec set was 5 days old); the end point is the latest settled hour from the OKX API, not our derivs.json copy (updated 17:08 UTC)",
+      "first_big": "None (own analysis)",
+      "verdict": "Our feed trails OKX's API by up to 2h; reading the API directly cuts that to minutes."
+     },
+     "slug": "okx",
+     "asof": [
+      "OI 28,094 BTC: OKX 1D bar stamped 28 Sep 16:00 UTC = reading at 29 Sep 16:00 UTC",
+      "OI 30,845 BTC: OKX 1H bar stamped 15 Dec 17:00 UTC = reading at 15 Dec 18:00 UTC; API read 15 Dec 18:42 UTC",
+      "Price $83,054.99 and $44,974.35: Coinbase Exchange BTC-USD 1H candle open at 29 Sep 16:00 UTC and at 15 Dec 18:00 UTC"
+     ]
+    },
+    "s4": {
+     "order": 4,
+     "key": "btc-etf-outflow-streak-pace-20261201",
+     "topic": "BTC",
+     "title": "Research: the fastest 8+ day ETF outflow streak since launch (Jan 2024), by outflow per day: $418M",
+     "context": "Farside complete days 11 Jan 2024 to 14 Dec 2026 (734 trading days; 16 holiday rows skipped): five net-outflow streaks of 8+ days. Average daily outflow: Aug to Sep 2024 (8d) $148M, Feb 2025 (8d) $409M, May to Jun 2026 (13d) $336M, Jun to Jul 2026 (10d) $271M, 17 Nov to 1 Dec 2026 (10d, ended; inflow of $190.2M on 2 Dec) $417.9M. The 29 Nov card's 8 day, open streak at $430M a day is superseded: it ran two more days and ended at $4,178.9M, $417.9M a day. Lead over Feb 2025 is thin: $417.9M a day vs $409.1M a day in Feb 2025 (supervisor ruling, 10 Dec: no pace-lead percentage). A 5-day Nov 2025 streak (12 to 18 Nov) ran $452.86M a day, so the claim is limited to 8+ day streaks. Issuer cross-check (IBIT, GBTC vs Farside) passed per CRYPTO GOD. Largest by dollars is still 15 May to 3 Jun 2026: $4,361.8M. Re-check 15 Dec: no new 8+ day streak (the current run is 3 outflow days, 10, 11 and 14 Dec, $527.0M net; the 15 Dec row is not posted yet); no Farside row revised since the 10 Dec build; issuer cross-check not repeated because the claim did not change.",
+     "search": "bitcoin ETF outflow streak Farside",
+     "score": {
+      "total": 9,
+      "fit": 2,
+      "fresh": 1,
+      "edge": 2,
+      "proof": 2,
+      "pull": 2,
+      "why": "Own calculation on Farside's full history; streak ended 1 Dec"
+     },
+     "angles": [
+      {
+       "label": "Pace table",
+       "text": "US spot $BTC ETFs lost $418M a day for 10 straight days, 17 Nov to 1 Dec. That is the fastest pace of the five outflow streaks of 8+ days since launch.\n\nAug to Sep 2024, 8 days: $148M a day\nFeb 2025, 8 days: $409M a day\nMay to Jun 2026, 13 days: $336M a day\nJun to Jul 2026, 10 days: $271M a day\nNov to Dec 2026, 10 days: $418M a day\n\nFlows: Farside, complete days to 14 Dec."
+      },
+      {
+       "label": "One-liner",
+       "text": "10 straight outflow days for US spot $BTC ETFs at $418M a day, the fastest of five 8+ day streaks since Jan 2024. Farside."
+      },
+      {
+       "label": "Same money, fewer days",
+       "text": "Ten days, $4.18B out of US spot $BTC ETFs, 17 Nov to 1 Dec.\n\nMay to Jun 2026, 13 days: $4.36B, the largest of the five\nNov to Dec 2026, 10 days: $4.18B\n\nThree fewer days, 96% of the money. Source: Farside."
+      }
+     ],
+     "pick": 0,
+     "pick_reason": "Original data, stacked rows, one computed takeaway: closest to his best-performing format.",
+     "reply": "Source: Farside Investors, US spot bitcoin ETF daily flows, complete days to 14 Dec. Pace = total net outflow / trading days. https://farside.co.uk/bitcoin-etf-flow-all-data/",
+     "header": "$418M a day",
+     "primary_source_url": "https://farside.co.uk/bitcoin-etf-flow-all-data/",
+     "first_hand": false,
+     "sources": [
+      {
+       "title": "Farside Investors: Bitcoin ETF flow, all data (to 14 Dec 2026)",
+       "url": "https://farside.co.uk/bitcoin-etf-flow-all-data/",
+       "primary": true
+      },
+      {
+       "title": "RP Terminal etf.json (Farside copy, last 2026-12-14)",
+       "url": "https://atenra-tech.github.io/rp-terminal/data/etf.json"
+      },
+      {
+       "title": "CryptoWatchDesk ETF Desk, 3 Dec: ten-day outflow run ends, $4,178.9M (second source)",
+       "url": "https://cryptowatchdesk.com/news/etf-desk-dec-2-bitcoin-etfs-190-million-inflow-ends-ten-day-outflow-streak-ibit-221-million-largest-since-21-october"
+      },
+      {
+       "title": "MABOnChain: Bitcoin ETFs end 10-day outflow streak (Farside, SoSoValue)",
+       "url": "https://mabonchain.com/news/bitcoin-etfs-end-10-day-outflow-streak-190m-inflow-december-2/"
+      },
+      {
+       "title": "Crypto Briefing: Bitcoin ETFs snap 10-day outflow streak ($4.1B, 17 Nov to 1 Dec)",
+       "url": "https://cryptobriefing.com/bitcoin-etf-inflows-snap-outflow-streak/"
+      },
+      {
+       "title": "Bitcoin.com: BTC ETFs extend outflow streak to 8 days ($3.27B, Feb 2025)",
+       "url": "https://news.bitcoin.com/bitcoin-etfs-extend-outflow-streak-to-8-days-with-another-276-million-withdrawn/"
+      },
+      {
+       "title": "Bloomberg: US bitcoin ETFs bleed $1.2B in longest run of outflows (Aug to Sep 2024)",
+       "url": "https://www.bloomberg.com/news/articles/2024-09-09/us-bitcoin-btc-etfs-bleed-1-2-billion-in-longest-run-of-outflows"
+      },
+      {
+       "title": "Bitcoin Almanack: 15 May to 3 Jun 2026, 13 sessions, $4.36B",
+       "url": "https://bitcoinalmanack.com/news/bitcoin-etf-outflows-eight-sessions-november-2026/"
+      }
+     ],
+     "qc": {
+      "numbers": "Five streaks, sums and pace from the study script; matches live Farside rows",
+      "narrative": "'Fastest' is outflow per day, with sample and window on the card; no forecast",
+      "sources": "Primary: Farside daily rows; CryptoWatchDesk, MABOnChain, Bloomberg, Bitcoin.com second",
+      "flags": [
+       "CHECK BEFORE POSTING: Farside 15 Dec row posts after the US close: re-run the study if a new row changes a streak",
+       "CHECK BEFORE POSTING: Pace lead over Feb 2025 is thin: $417.9M a day vs $409.1M a day in Feb 2025, so a Farside revision of about $88M in the streak total would flip it: re-read before posting",
+       "NOTE: Re-checked 15 Dec: claim unchanged, nothing dropped; a 3 day outflow run started 10 Dec and is not an 8+ day streak",
+       "NOTE: Same Farside rows as RP's 28 Nov IBIT post; justified as research, not a flows repeat",
+       "NOTE: 'Since launch' = since 11 Jan 2024 (ETF launch day, series start)",
+       "NOTE: Holiday zero rows skipped (fix of 30 Nov); old v1 script kept",
+       "NOTE: Streak ended 1 Dec: the 29 Nov 8 day open streak at $430M a day no longer applies",
+       "NOTE: Largest by dollars is still the 13 day streak, $4.36B (CryptoWatchDesk agrees)"
+      ],
+      "flags_check": [
+       "Farside 15 Dec row posts after the US close: re-run the study if a new row changes a streak",
+       "Pace lead over Feb 2025 is thin: $417.9M a day vs $409.1M a day in Feb 2025, so a Farside revision of about $88M in the streak total would flip it: re-read before posting"
+      ],
+      "flags_notes": [
+       "Re-checked 15 Dec: claim unchanged, nothing dropped; a 3 day outflow run started 10 Dec and is not an 8+ day streak",
+       "Same Farside rows as RP's 28 Nov IBIT post; justified as research, not a flows repeat",
+       "'Since launch' = since 11 Jan 2024 (ETF launch day, series start)",
+       "Holiday zero rows skipped (fix of 30 Nov); old v1 script kept",
+       "Streak ended 1 Dec: the 29 Nov 8 day open streak at $430M a day no longer applies",
+       "Largest by dollars is still the 13 day streak, $4.36B (CryptoWatchDesk agrees)"
+      ]
+     },
+     "status": "new",
+     "posted_angle": null,
+     "lane": "research",
+     "visual": {
+      "kind": "chart (our data)",
+      "file": "/workspace/review/rp-wire-samples/card4_etf_streaks_chart_1215.png",
+      "desc": "Bars: average daily outflow for all five 8+ day streaks, latest (17 Nov to 1 Dec) highlighted, '$418M a day' hero. Preview only: RP X draws the final chart from card4_streaks_data.json (now with dash-free label and short_label fields). Text strings: figures.json IMAGE_TEXT.card4_etf_streaks_chart.",
+      "data": "/workspace/review/rp-wire-samples/card4_streaks_data.json",
+      "img": "desk/img/card4-etf-streaks-1215-1080x1350.png",
+      "img_sm": "desk/img/feed-card4-etf-streaks-1215-390x488.png",
+      "download": "rptime-card4-etf-streaks-1215-1080x1350.png",
+      "image_text": {
+       "subtitle": "Fastest 8+ day ETF outflow streak since launch (Jan 2024), by outflow per day",
+       "top_right": "5 streaks of 8+ days",
+       "top_right_sub": "734 trading days",
+       "stat1_label": "Nov to Dec 2026, 10 days",
+       "stat1": "$417.9M a day",
+       "stat2_label": "This streak, 17 Nov to 1 Dec",
+       "stat2": "$4.18B",
+       "bar_values": "$417.9M, $409.1M, $335.5M, $271.0M, $148.2M",
+       "bar_labels": "Nov to Dec 2026 (10 days), Feb 2025 (8 days), May to Jun 2026 (13 days), Jun to Jul 2026 (10 days), Aug to Sep 2024 (8 days)",
+       "footer": "Data: Farside Investors, 11 Jan 2024 to 14 Dec 2026, 734 trading days (16 holiday rows skipped)."
+      }
+     },
+     "timing": {
+      "primary": "Farside rows through 14 Dec 2026 (15 Dec row posts after the US close); streak ended with the 2 Dec inflow",
+      "desk": "Recomputed 15 Dec 2026 from the live Farside table and our etf.json copy: identical five streaks, no revised rows, no new 8+ day streak",
+      "first_big": "CryptoWatchDesk ETF Desk, 3 Dec: 10 sessions, $4,178.9M; it did not compute pace",
+      "verdict": "Research post; speed not the point. Re-run if Farside revises a row."
+     },
+     "slug": "streak",
+     "asof": [
+      "Pace per streak and totals: Farside Investors all-data table, complete days 11 Jan 2024 to 14 Dec 2026 (rows through the 14 Dec US close); page read 15 Dec about 18:38 UTC; the 15 Dec row had not posted",
+      "Streak 17 Nov to 1 Dec 2026: rows unchanged since the 10 Dec build (compared row by row); issuer cross-check by CRYPTO GOD on 10 Dec, not repeated (no new claim)"
+     ]
+    },
+    "s5": {
+     "order": 5,
+     "key": "macro-fed-hike-2y-gap-20261209",
+     "topic": "MACRO",
+     "title": "Fed raised to 4.00% to 4.25%; the 2-year Treasury yield is 42 bps above the top",
+     "context": "The FOMC voted 12-0 on Wed 9 Dec (statement 2:00 PM ET) to raise the target range by 25 bp to 4.00% to 4.25%. US Treasury par curve, 15 Dec: 2-year 4.67% (42 bp above the 4.25% top). The gap was 53 bp on 9 Dec (4.78%). On 27 Nov the 2-year was 4.69% (69 bp over the 4.00% top in force then). BLS CPI for November (released Thu 10 Dec, 8:30 AM ET, 13:30 UTC): all items -0.1% on the month (seasonally adjusted) and 3.7% over 12 months; all items less food and energy +0.2% on the month and 2.9% over 12 months. The 2-year after the print: 4.78% on 10 Dec, 4.74% on 11 Dec, 4.72% on 14 Dec, 4.67% on 15 Dec (Treasury). The 15 Dec curve was re-read at 20:50 UTC on 15 Dec.",
+     "search": "Fed December hike 2-year Treasury",
+     "score": {
+      "total": 8,
+      "fit": 2,
+      "fresh": 2,
+      "edge": 1,
+      "proof": 2,
+      "pull": 1,
+      "why": "Fed statement, Treasury curve to 15 Dec, BLS CPI; gap to the top computed"
+     },
+     "angles": [
+      {
+       "label": "Bonds vs Fed",
+       "text": "The Fed raised rates 25 bps on 9 Dec, to a range of 4.00% to 4.25% (Federal Reserve statement, 12-0 vote).\n\n2-year Treasury yield, 15 Dec: 4.67%\nTop of the range: 4.25%\n\nThe 2-year sits 42 bps above the top. On 27 Nov, before the hike, it was 69 bps above the 4.00% top then. $BTC"
+      },
+      {
+       "label": "One-liner",
+       "text": "Fed funds range after the 9 Dec hike: 4.00% to 4.25%. The 2-year Treasury yield on 15 Dec: 4.67%, 42 bps above the top. $BTC"
+      },
+      {
+       "label": "CPI and the 2-year",
+       "text": "US CPI for November (BLS, released 10 Dec):\n\nAll items: down 0.1% on the month, up 3.7% on the year\nExcluding food and energy: up 0.2% on the month, up 2.9% on the year\n\nThe 2-year Treasury yield: 4.78% on 9 Dec, 4.67% on 15 Dec. $BTC"
+      }
+     ],
+     "pick": 0,
+     "pick_reason": "Computed 42 bps gap from Treasury's curve against the new range top.",
+     "reply": "Rate decision: Federal Reserve statement, 9 Dec. 2-year yield: US Treasury par yield curve, 15 Dec. CPI: BLS, 10 Dec. https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&field_tdr_date_value=2026 https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+     "header": "2Y 42 bps above the top",
+     "primary_source_url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&field_tdr_date_value=2026",
+     "first_hand": false,
+     "sources": [
+      {
+       "title": "US Treasury daily par yield curve (2 Yr 4.67%, 10 Yr 4.84% on 15 Dec 2026)",
+       "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&field_tdr_date_value=2026",
+       "primary": true
+      },
+      {
+       "title": "Federal Reserve: FOMC statement, 9 Dec 2026 (raise to 4 to 4-1/4 percent, 12-0)",
+       "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm"
+      },
+      {
+       "title": "BLS: Consumer Price Index, November 2026 (released 10 Dec 2026)",
+       "url": "https://www.bls.gov/news.release/cpi.nr0.htm"
+      },
+      {
+       "title": "FRED DGS2: 2-year Treasury yield (4.74% on 11 Dec, last posted day when read)",
+       "url": "https://fred.stlouisfed.org/series/DGS2"
+      },
+      {
+       "title": "FRED DFEDTARU: federal funds target range, upper limit",
+       "url": "https://fred.stlouisfed.org/series/DFEDTARU"
+      }
+     ],
+     "qc": {
+      "numbers": "2Y 4.67% and 10Y 4.84% Treasury 15 Dec; 42 bp vs 4.25; FRED matches to 11 Dec",
+      "narrative": "No Fed view; 69 bp is the 27 Nov 2Y 4.69% vs the 4.00% top then",
+      "sources": "Primary: Treasury par curve, Fed statement, BLS CPI; FRED DGS2 second to 11 Dec",
+      "flags": [
+       "CHECK BEFORE POSTING: 15 Dec par curve re-read at 20:50 UTC 15 Dec: 2-year 4.67%, 42 bp above the 4.25% top (14 Dec: 4.72%, 47 bp); gap is within 5 bp of 47, so s5 is released per the supervisor rule",
+       "CHECK BEFORE POSTING: FRED DGS2 last posted day was 11 Dec (read 15 Dec); Treasury is the source for 14 Dec",
+       "CHECK BEFORE POSTING: FRED DFEDTARU value not re-read on 15 Dec (page blocked to curl): UNVERIFIED, range comes from the Fed statement",
+       "CHECK BEFORE POSTING: Released: 15 Dec 2-year re-read put the gap within 5 bp of 47 (supervisor rule)",
+       "NOTE: The 10 Dec CPI condition is met: the November CPI is out (all items -0.1% m/m, 3.7% y/y; core +0.2% m/m, 2.9% y/y) and the 2-year is re-read after it",
+       "NOTE: Single trailing cashtag $BTC is context only; no claim about BTC",
+       "NOTE: Hike size and range from the Fed statement, not from a press summary",
+       "NOTE: 2s10s kept off this card per supervisor (one hard number: the 2-year gap); spread can be a separate card later"
+      ],
+      "flags_check": [
+       "15 Dec par curve re-read at 20:50 UTC 15 Dec: 2-year 4.67%, 42 bp above the 4.25% top (14 Dec: 4.72%, 47 bp); gap is within 5 bp of 47, so s5 is released per the supervisor rule",
+       "FRED DGS2 last posted day was 11 Dec (read 15 Dec); Treasury is the source for 14 Dec",
+       "FRED DFEDTARU value not re-read on 15 Dec (page blocked to curl): UNVERIFIED, range comes from the Fed statement",
+       "Released: 15 Dec 2-year re-read put the gap within 5 bp of 47 (supervisor rule)"
+      ],
+      "flags_notes": [
+       "The 10 Dec CPI condition is met: the November CPI is out (all items -0.1% m/m, 3.7% y/y; core +0.2% m/m, 2.9% y/y) and the 2-year is re-read after it",
+       "Single trailing cashtag $BTC is context only; no claim about BTC",
+       "Hike size and range from the Fed statement, not from a press summary",
+       "2s10s kept off this card per supervisor (one hard number: the 2-year gap); spread can be a separate card later"
+      ]
+     },
+     "status": "new",
+     "posted_angle": null,
+     "lane": "fast",
+     "visual": {
+      "kind": "chart (our data)",
+      "file": "/workspace/review/rp-wire-samples/card5_fed_2y_chart_1215.png",
+      "desc": "2-year yield, 180 days (FRED DGS2 to 11 Dec plus Treasury 14 Dec 4.72% and 15 Dec 4.67%), dashed 4.25% line, '42 bps' hero. Preview only: RP X renders the final chart. Text strings: figures.json IMAGE_TEXT.card5_fed_2y_chart.",
+      "img": "desk/img/card5-fed-2y-1215-1080x1350.png",
+      "img_sm": "desk/img/feed-card5-fed-2y-1215-390x488.png",
+      "download": "rptime-card5-fed-2y-1215-1080x1350.png",
+      "image_text": {
+       "subtitle": "US 2-year yield vs the 4.25% top",
+       "stat1_label": "Above the 4.25% top",
+       "stat1": "42 bps",
+       "stat1_sub": "was 69 bps on 27 Nov, vs the 4.00% top then",
+       "stat2_label": "Treasury 2-year, 15 Dec",
+       "stat2": "4.67%",
+       "chart_line_label": "4.25% top of range since 9 Dec",
+       "chart_gap_label": "42 bps",
+       "y_axis": "3.50% to 5.50%",
+       "x_axis": "17 Jun, 1 Sep, 15 Dec",
+       "footer": "Data: FRED DGS2 through 11 Dec; Treasury par yield 4.67% on 15 Dec (FRED has not posted 15 Dec)."
+      }
+     },
+     "timing": {
+      "primary": "Fed statement Wed 9 Dec 2026, 2:00 PM ET (19:00 UTC); Treasury par curve for 15 Dec; BLS CPI Thu 10 Dec 2026 13:30 UTC",
+      "desk": "Re-priced 15 Dec 2026 after the 10 Dec CPI print; the decision is 6 days old",
+      "first_big": "Not checked in this re-price",
+      "verdict": "Not a speed story; the edge is the computed 2Y gap."
+     },
+     "slug": "yield",
+     "held": false,
+     "asof": [
+      "2-year 4.67% and 10-year 4.84%: US Treasury daily par yield curve, 15 Dec 2026 (end of day). The 15 Dec row was posted when re-read at 20:50 UTC on 15 Dec 2026 (CSV newest row 12/15/2026: 2-year 4.67%, 10-year 4.84%); gap 42 bp over the 4.25% top, against 47 bp on 14 Dec (4.72%)",
+      "Range 4.00% to 4.25%, 12-0: Federal Reserve statement, 9 Dec 2026, 19:00 UTC (2:00 PM ET)",
+      "CPI: BLS release for November 2026, 10 Dec 2026 13:30 UTC (8:30 AM ET): all items -0.1% m/m SA, 3.7% y/y NSA; core +0.2% m/m SA, 2.9% y/y NSA; page read 15 Dec about 18:36 UTC"
+     ]
+    }
+   },
+   "sample": true,
+   "sample_band": "Approved cards · 15 Dec data · re-read before posting",
+   "sample_banner": "Approved cards, 15 Dec data. Figures are as of 15 Dec UTC (BTC and LINK at the 14 Dec close, the 2-year yield at the 15 Dec Treasury print). Every figure is re-read before it is posted, so Open in X stays off on this fallback set. Live refills replace it."
+  }
+ ]
+}

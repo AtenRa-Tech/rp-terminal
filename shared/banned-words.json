@@ -77,5 +77,49 @@
   "noun": ["\\b(?:a|an|the|this|that|its|their|bond|bonds|equity|equities|stock|stocks|market|crypto|tech|treasury|treasuries|global|broad|broader|sharp|recent|latest|overnight|weekend|risk-asset|dollar|yen)\\s+sell-?offs?\\b(?!\\s+(?:your|now|it|them|everything)\\b)", "i"],
   "headline": ["[\"“][^\"“”\\n]{8,240}[\"”]\\s*\\((?:[A-Z][\\w.&' -]{1,40}),\\s*(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d)?Z|\\d{1,2} [A-Z][a-z]{2} \\d{4},? \\d\\d:\\d\\d UTC)\\)", ""]
  },
- "quoted_headline": {"note": "P2 (15 Oct): ONLY an exact outlet headline inside quotation marks, credited to its source AND timestamp, e.g. \"Tron Inc. files $200M ATM share offering to sell TRX\" (CoinDesk, 15 Oct 2026 14:05 UTC), is skipped by the banned-word lint. Everything outside the quotes (our own wording) is linted in full; a quote without source+timestamp is linted in full; regional rule always applies.", "re": ["[\"“][^\"“”\\n]{8,240}[\"”]\\s*\\((?:[A-Z][\\w.&' -]{1,40}),\\s*(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d)?Z|\\d{1,2} [A-Z][a-z]{2} \\d{4},? \\d\\d:\\d\\d UTC)\\)", "g"]}
+ "quoted_headline": {"note": "P2 (15 Oct): ONLY an exact outlet headline inside quotation marks, credited to its source AND timestamp, e.g. \"Tron Inc. files $200M ATM share offering to sell TRX\" (CoinDesk, 15 Oct 2026 14:05 UTC), is skipped by the banned-word lint. Everything outside the quotes (our own wording) is linted in full; a quote without source+timestamp is linted in full; regional rule always applies.", "re": ["[\"“][^\"“”\\n]{8,240}[\"”]\\s*\\((?:[A-Z][\\w.&' -]{1,40}),\\s*(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d)?Z|\\d{1,2} [A-Z][a-z]{2} \\d{4},? \\d\\d:\\d\\d UTC)\\)", "g"]},
+ "desk": {
+  "note": "Post room (RP WIRE desk) blocking rules, 30 Nov 2026. Read by shared/desk-validate.js (app + tests/tdesk.js) together with this file's region, banned, captions (BREAKING) and the rule1 buy/sell entries. Applies to post text only: the three angles and the reply. Structural checks (em/en dash, '#', emoji, lengths, hook, sources, QC fields, score) live in the module, not here.",
+  "never_used": [
+   ["\\bmy read\\b", "i", "\"My read\" (RP WIRE voice: never used)"],
+   ["(^|\\s)read:", "i", "\"Read:\" (RP WIRE voice: never used)"],
+   ["\\btake:", "i", "\"Take:\" (RP WIRE voice: never used)"],
+   ["\\bthe headline says\\b", "i", "\"The headline says\" (RP WIRE voice: never used)"],
+   ["\\bthe number most people missed\\b", "i", "\"The number most people missed\" (RP WIRE voice: never used)"],
+   ["\\bwhat most people missed\\b", "i", "\"What most people missed\" (RP WIRE voice: never used)"],
+   ["\\bhere'?s the thing\\b", "i", "\"Here's the thing\" (RP WIRE voice: never used)"],
+   ["\\bhere'?s why\\b", "i", "\"Here's why\" (RP WIRE voice: never used)"],
+   ["\\blet that sink in\\b", "i", "\"Let that sink in\" (RP WIRE voice: never used)"],
+   ["\\bin a world where\\b", "i", "\"In a world where\" (RP WIRE voice: never used)"],
+   ["\\bgame[- ]?changer\\b", "i", "\"game changer\" (RP WIRE voice: never used)"],
+   ["\\bbuckle up\\b", "i", "\"buckle up\" (RP WIRE voice: never used)"],
+   ["\\bworth noting\\b", "i", "\"worth noting\" (RP WIRE voice: never used)"],
+   ["\\bworth adding\\b", "i", "\"worth adding\" (RP WIRE voice: never used)"],
+   ["\\bmake no mistake\\b", "i", "\"make no mistake\" (RP WIRE voice: never used)"],
+   ["\\bthe real story\\b", "i", "\"the real story\" (RP WIRE voice: never used)"],
+   ["\\bquietly\\b", "i", "\"quietly\" (RP WIRE voice: never used)"],
+   ["\\bthe tell\\b", "i", "\"the tell\" (RP WIRE voice: never used)"]
+  ],
+  "price_target": [
+   ["\\b(price )?targets?\\b[^.\\n]{0,24}\\$\\s?\\d", "i", "a price target"],
+   ["\\bPT\\s*:?\\s*\\$?\\d", "", "a price target (\"PT\")"],
+   ["\\b(going|headed|heading|on (its|the) way) (to|for|toward|towards) \\$\\s?\\d", "i", "a price target (\"going to $\")"],
+   ["\\bnext stop\\b", "i", "a price call (\"next stop\")"]
+  ],
+  "advice": [
+   ["\\bbuy(ing)? (now|here|more|calls?|opportunity)\\b", "i", "a buy call"],
+   ["\\b(should|must|gotta) (buy|sell|long|short)\\b", "i", "advice (\"should buy/sell\")"],
+   ["\\b(i'?m|i am|we'?re|we are) (buying|selling|longing|shorting)\\b", "i", "a trade call (\"I'm buying\")"],
+   ["\\bstrong (buy|sell)\\b", "i", "\"strong buy/sell\""],
+   ["\\b(go|going) (long|short)\\b", "i", "a trade call (\"go long/short\")"],
+   ["\\b(financial|investment) advice\\b", "i", "advice wording"]
+  ],
+  "politics": [
+   ["\\b(republicans?|democrats?|gop|maga)\\b|\\bdemocratic (party|senators?|lawmakers?|candidates?|nominees?|leadership|primar(y|ies))\\b|\\b(left|right)[- ]wing\\b|\\bleftists?\\b", "i", "a party or a side"],
+   ["\\b(elections?|electoral|midterms?|re-?elect\\w*|ballots?|runoffs?|campaign trail|presidential race|presidential candidates?)\\b|\\b(candidates? for|running for) (president|office|senate|congress|governor|mayor)\\b", "i", "an election or a candidate"],
+   ["\\b(trump|biden|kamala|obama|pelosi|desantis|schumer|mcconnell|netanyahu|putin|zelensky|bernie sanders|elizabeth warren|jd vance|j\\.d\\. vance)\\b", "i", "a named politician"],
+   ["\\b(partisan|bipartisan|woke|culture war|red states?|blue states?|liberals|conservatives|geopolitic\\w*)\\b", "i", "partisan or political framing"]
+  ],
+  "rule1_labels": ["\"buy zone\"", "\"buy signal\"", "\"accumulate\"", "\"fire sale\"", "\"sell\"", "\"best buy\"", "\"buy the dip\""]
+ }
 }
