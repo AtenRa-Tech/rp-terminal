@@ -38,7 +38,7 @@ async function run(b,body,clock){const p=await b.newPage({viewport:{width:412,he
   for(const [c,o] of ctxs){const id=c.kind+':'+(c.id||c.a||c.t||'');let F;try{F=capFacts(c,o)}catch(e){continue}if(!F)continue;
    for(const [st] of STY){(CAPT[F.fam][st]||[]).forEach((fn,i)=>{try{rows.push(['caption '+id+' '+st+'#'+i,String(tidy(fn(F))||'')])}catch(e){}});
     try{let pk=capPick(F,st,-1,()=>.5);rows.push(['picked '+id+' '+st,typeof pk==='string'?pk:JSON.stringify(pk)])}catch(e){}}}
-  document.querySelectorAll('textarea').forEach((t,i)=>rows.push(['textarea#'+(t.id||i),t.value||'']));
+  /* Post room (#desk) textareas hold fixed, dated, human-approved post text from desk/cards.json, not captions computed from the feeds; they are not part of this stale-feed check */document.querySelectorAll('textarea').forEach((t,i)=>{if(t.closest('#desk'))return;rows.push(['textarea#'+(t.id||i),t.value||''])});
   const P=CanvasRenderingContext2D.prototype,of=P.fillText;let log=[];P.fillText=function(t,...a){log.push(String(t));return of.call(this,t,...a)};
   const jobs=[];(S.watch||[]).slice(0,4).forEach(c=>jobs.push(['insight-'+c.sym,(x,W,H)=>drawCard(x,W,H,'insight',c)]));
   jobs.push(['pulse',(x,W,H)=>drawCard(x,W,H,'pulse')]);try{jobs.push(['chart',(x,W,H)=>drawChart(x,W,H,{...CH,cross:null})])}catch(e){}

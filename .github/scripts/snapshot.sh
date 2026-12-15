@@ -33,7 +33,8 @@ else
   echo "::error::refusing to publish: code ${code:0:7} is older than (or not a descendant of) live code ${lc:0:7}"; exit 1
 fi
 rm -rf "$dir"; mkdir -p "$dir"
-git archive "$code" -- index.html manifest.webmanifest icons $(git cat-file -e "$code:sw.js" 2>/dev/null && echo sw.js) $(git cat-file -e "$code:README.md" 2>/dev/null && echo README.md) | tar -x -C "$dir"
+# 10 Dec: shared/ (desk-validate.js, banned-words.json) and desk/ (cards.json, img/) are what the Post tab loads at runtime; each is listed only when the code commit has it (older tested commits and rollbacks do not)
+git archive "$code" -- index.html manifest.webmanifest icons $(git cat-file -e "$code:sw.js" 2>/dev/null && echo sw.js) $(git cat-file -e "$code:README.md" 2>/dev/null && echo README.md) $(for p in shared desk; do git cat-file -e "$code:$p" 2>/dev/null && echo "$p"; done) | tar -x -C "$dir"
 git archive "$data" -- data | tar -x -C "$dir"
 python3 -c "import json,sys,datetime as d;json.dump({'code_sha':sys.argv[1],'data_sha':sys.argv[2],'built':d.datetime.now(d.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')},open(sys.argv[3],'w'))" "$code" "$data" "$dir/build.json"
 echo "snapshot: code ${code:0:7} + data/ from main ${data:0:7}"
