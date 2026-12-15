@@ -105,7 +105,7 @@ jobs:
       - name: OI ÷ supply label gate (blocking; Crypto News GOD's qa/oicap-label.js, unchanged)
         if: steps.scope.outputs.full == 'true'
         run: set -o pipefail; node -r ./tests/freeze/preload.js qa/oicap-label.js http://localhost:8765/index.html 2>&1 | tee "$RUNNER_TEMP/gates/oicap-label.log"
-      - name: Card presence gate (blocking; Crypto News GOD's qa/card-presence.js, unchanged) - every known card is in SIG or SIGSTALE with stale:true + staleWhy
+      - name: Card presence gate (blocking; Crypto News GOD's qa/card-presence.js, retries once after 60s on a fresh page load before failing) - every known card is in SIG or SIGSTALE with stale:true + staleWhy
         if: steps.scope.outputs.full == 'true'
         run: set -o pipefail; node -r ./tests/freeze/preload.js qa/card-presence.js http://localhost:8765/index.html 2>&1 | tee "$RUNNER_TEMP/gates/card-presence.log"
       - name: Sell-off lint gate (blocking; 13 sentences through the app's lintBanned(), qa/selloff-lint.js unchanged)
@@ -304,7 +304,7 @@ jobs:
         run: node qa/pulse-movers.js "$SITE_URL"
       - name: OI ÷ supply label on the live site (failure rolls back)
         run: node qa/oicap-label.js "$SITE_URL"
-      - name: Card presence on the live site (failure rolls back; Crypto News GOD's qa/card-presence.js unchanged)
+      - name: Card presence on the live site (failure rolls back; Crypto News GOD's qa/card-presence.js, retries once after 60s on a fresh page load before failing)
         run: node qa/card-presence.js "$SITE_URL"
       - name: Sell-off lint on the live site (failure rolls back)
         run: node qa/selloff-lint.js "$SITE_URL"
