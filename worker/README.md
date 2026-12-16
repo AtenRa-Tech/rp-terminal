@@ -27,6 +27,47 @@ Limits that are not written into `_runs.json` live in `src/limits.js`. `tests/tw
 
 Secrets come from the environment only (`GH_TOKEN`, `HEARTBEAT_URL`). They are never logged, never put in the heartbeat body, and the token is only sent to `api.github.com`. The Worker has no public URL (`workers_dev = false`, and its HTTP handler returns 404), so nobody can trigger it from outside.
 
+## Free Wire: official sources into KV (cron `*/5 * * * *`, `src/freewire.js`)
+
+Added 10 Dec on the supervisor's ruling: a free version first; the paid X token (PR #55) stays optional. Every 5 minutes the Worker reads **primary sources only** and stores new items in the existing KV namespace RPT_WIRE (binding `WIRE`). The app does not read them yet. Since 16 Dec there is one public read, GET /freewire (and /freewire/); every other path still answers 404, and POST answers 405.
+
+**Supervisor conditions (16 Dec)**
+
+- **Writes only when the stored set changes:** one KV read per tick and at most one write, only when the stored blob changed: a new item, an expired item removed, a stored item that fails validation removed, or one-time bookkeeping (the first look at an undated source, which has to be remembered so later posts are not treated as part of the backlog forever, and an old DTCC release remembered so its article is not fetched on every poll). An unchanged poll writes nothing.
+- **Public reads through the edge cache for about 60 s:** GET /freewire looks in caches.default first. A hit is returned without touching KV. A miss reads freewire:items once and stores the JSON response in the edge cache with cache-control: public, max-age=60, s-maxage=60. Query strings are ignored for the cache key, so they cannot force KV reads. CORS allows the site origin only (`access-control-allow-origin: https://atenra-tech.github.io`, with `vary: Origin`). Note: workers_dev = false and preview_urls = false stay as they are, so the route is only reachable once the Worker has a route or custom domain, or workers.dev is turned on. That is a deploy decision, not part of this PR.
+- **Validator before every write:** validateItem checks every item before each KV write: non-empty id, title (at most 500 characters) and source, a known source_id, an https URL, a valid published time not more than a day in the future, a valid first_seen, topic in link/btc/macro/other, precision in time/date/seen, primary: true, and boolean breaking_ok. Failing items are rejected (dropped, listed in rejected in the tick log). A stored item that fails is removed with one clean-up write. The public read also serves only items that pass.
+
+**Post tab read (GET /desk, 16 Dec):** serves the RPT_WIRE value at key desk:refills as stored, either {refills:[...]} or a single refill, which is the shape the Post tab's window.RP_DESK_KV read expects (#60). Same edge cache and 60 s TTL as /freewire, same CORS origin (https://atenra-tech.github.io). It never writes. If the key is missing or not a refill set it answers 404 {"refills":[]}, and the Post tab falls back to desk/cards.json. Nothing in this Worker writes desk:refills. window.RP_DESK_KV in index.html stays empty (live read off); switching it on needs the supervisor's OK in a separate change. Like /freewire, the route is reachable only once the Worker has a public URL (workers_dev and preview_urls are off).
+
+**Sources (every URL was fetched and parsed on 10 Dec 2026)**
+
+| Source | URL | How often |
+| --- | --- | --- |
+| SEC EDGAR new S-1 filings (crypto-relevant only) | `https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=S-1&count=100&output=atom` | 5 min |
+| SEC EDGAR new 8-A12B listings (crypto-relevant only) | `...getcurrent&type=8-A12B&count=100&output=atom` | 5 min |
+| Strategy 8-Ks (CIK 1050446) | `...getcompany&CIK=0001050446&type=8-K&count=10&output=atom` | 5 min |
+| Grayscale Chainlink Trust (CIK 1852025), Bitwise Chainlink ETF (CIK 2082889) | `...getcompany&CIK=<cik>&count=10&output=atom` | 5 min |
+| iShares / Fidelity / Grayscale / Bitwise / Ark 21Shares / VanEck bitcoin trusts, iShares Ethereum Trust | the same per-CIK feed (CIKs 1980994, 1852317, 1588489, 1763415, 1869699, 1838028, 2000638) | 10 min, alternating ticks |
+| Chainlink newsroom | `https://chain.link/press-releases` (page; no RSS exists) | 10 min |
+| Chainlink blog | `https://chain.link/blog` (page; `blog.chain.link/rss/` serves HTML, not a feed) | 15 min |
+| DTCC press releases | `https://www.dtcc.com/press-releases` (latest-release badge) plus that article's page for its date | 15 min |
+| Federal Reserve monetary policy | `https://www.federalreserve.gov/feeds/press_monetary.xml` | 5 min |
+| SEC press releases (crypto-relevant only) | `https://www.sec.gov/news/pressreleases.rss` | 15 min |
+
+**Dropped:** Swift (`swift.com` answers 403 "site off-line" to every automated request, with or without a browser User-Agent, and offers no RSS) and a DTCC press-release RSS (DTCC's feed list only offers "important notices", 1 MB of operational notices). Both can be added once a reachable URL exists: one entry in `SOURCES`.
+
+**SEC User-Agent:** EDGAR returns 403 "undeclared automated tool" unless the User-Agent carries a name and a contact it accepts; `RP Terminal rpx@local` is rejected (checked), `RP Terminal rpx@rpterminal.example` is accepted. The value is `EDGAR_UA` in `wrangler.toml`. **Replace it with a real contact address before deploying.** SEC requests are sent one at a time, at least 150 ms apart (under 10 a second).
+
+**What is stored** (one KV key, `freewire:items`, a JSON object): `items[]` newest first, each with `id`, `title`, `source` (name), `source_id`, `url` (the primary page), `published` (UTC), `precision` (`time`, `date` for date-only pages, `seen` when the source gives no date and the first-seen time stands in), `topic` (`link` first, then `btc`, then `macro`, else `other`), `first_seen`, `primary` (always true) and `breaking_ok`; plus `seen[]` (ids already handled, so expired items cannot return), `sources{}` and a write counter. Items are kept 7 days, at most 400.
+
+**BREAKING eligibility** (`breaking_ok`): only items read straight from these sources, and only while fresh: timed items published at most 120 minutes before we first saw them, date-only items dated today (UTC), undated items on their first sight after the baseline. The first look at an undated source (Chainlink blog list) only remembers what is on the page; nothing is stored, so old posts are never stamped new.
+
+**KV budget (free plan: 1,000 writes and 100,000 reads a day):** one read per tick (288 a day); **one write per tick, and only when the stored set changed** (new item, expired item removed, or an undated source seen for the first time). All new items of a tick go into one write. An unchanged poll writes nothing (`tests/tfreewire.js` proves it). Worst case, a new item on every single tick: 288 writes a day. A source's old backlog (items older than 7 days) is never stored or remembered, so first contact with a source costs no write. A lone clean-up write for expired items happens at most once a day.
+
+**Free-plan limits:** at most 40 subrequests per run (hard counter; the plan allows 50), at most 14 in the heaviest tick (11 source fetches, 1 DTCC article page, 1 KV read, 1 KV write); KV calls are counted too. Big HTML pages are read only up to a byte limit and the streams cancelled, and the three heavy pages never share a tick all together, to stay inside 10 ms of CPU. Cron triggers: this Worker now uses 2 of the account's 5 free triggers.
+
+**Overlap with PR #55 (`wire.js`, the paid X lane):** both use the `WIRE` binding and namespace; keys differ (`freewire:items` here, `wire:*` there) so nothing collides. #55 also edits `crons` and `tests/tworker.js`'s cron assertion; whichever merges second needs a trivial conflict fix (union of the cron lists; `*/5` is the same trigger and `scheduled()` must then run both lanes). #55 writes `wire:state` every run, so its writes plus this lane's must be added when budgeting the 1,000 a day.
+
 ## Setup (RP, about 15 minutes; never paste keys in the room)
 
 1. **Cloudflare account:** sign up for the free plan at dash.cloudflare.com. Cron Triggers are included.

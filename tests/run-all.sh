@@ -13,6 +13,8 @@ echo "== tokx_first (py)"; python3 tokx_first.py || { echo '!! tokx_first failed
 echo "== tnyse (py)"; python3 tnyse.py || { echo '!! tnyse failed'; bad=1; }
 echo "== tetf_checked (py)"; python3 tetf_checked.py || { echo '!! tetf_checked failed'; bad=1; }
 echo "== tworker (js)"; node tworker.js || { echo '!! tworker failed'; bad=1; }
+# 10 Dec: Free Wire (official sources -> KV RPT_WIRE): saved feeds under tests/fixtures/freewire, mocked fetch and KV, no network
+echo "== tfreewire (js)"; node tfreewire.js || { echo '!! tfreewire failed'; bad=1; }
 # 24 Nov reliability: browser launch retried once (smoke), C6 on the fixture's time at 23:59Z/00:01Z, Pages deploy single retry (static + actionlint)
 echo "== tlaunch (js)"; node tlaunch.js || { echo '!! tlaunch failed'; bad=1; }
 echo "== tc6clock (js)"; node tc6clock.js || { echo '!! tc6clock failed'; bad=1; }
