@@ -218,7 +218,68 @@ function mockFetch(world = {}) {
   try { const l = []; await W.default.scheduled({ cron: '*/5 * * * *' }, { WIRE: kvE }, ctx(l)); await Promise.all(l); evs.push(l.length); }
   finally { globalThis.fetch = g; console.log = cl; }
   ok(evs[0] === 1 && mE.calls.length > 0 && mE.calls.every((c) => !c.url.includes('api.github.com') && !c.url.includes('github.io')), 'scheduled("*/5"): runs Free Wire only (no GitHub dispatch, no site reads)', mE.calls.map((c) => c.url).slice(0, 3));
-  ok(!/fetch\(\)\s*\{[^}]*freewire/.test(fs.readFileSync(path.join(ROOT, 'worker/src/index.js'), 'utf8')) && (await W.default.fetch()).status === 404, 'still no public endpoint: fetch() answers 404');
+  ok((await W.default.fetch(new Request('https://w.example/'))).status === 404 && (await W.default.fetch(new Request('https://w.example/other'))).status === 404 && (await W.default.fetch()).status === 404, 'no manual trigger: any path other than /freewire answers 404');
+
+  // ---- supervisor conditions (16 Dec): validator before every write, public read through the edge cache (~60 s)
+  const good = { id: 'x1', title: 'Strategy buys bitcoin', source: 'SEC EDGAR (Strategy)', source_id: 'edgar-mstr', url: 'https://www.sec.gov/Archives/edgar/data/1/x.htm', published: '2026-12-10T06:00:00Z', precision: 'time', topic: 'btc', first_seen: '2026-12-10T07:30:00Z', primary: true, breaking_ok: true };
+  ok(F.validateItem(good, NOW).length === 0, 'validator: a well-formed item passes', F.validateItem(good, NOW));
+  const badCases = { 'missing title': { ...good, title: ' ' }, 'http url': { ...good, url: 'http://example.com/a' }, 'bad published': { ...good, published: 'yesterday' },
+    'future published': { ...good, published: '2026-12-20T00:00:00Z' }, 'unknown topic': { ...good, topic: 'sports' }, 'not primary': { ...good, primary: false }, 'unknown source_id': { ...good, source_id: 'random-blog' }, 'bad precision': { ...good, precision: 'guess' } };
+  ok(Object.values(badCases).every((b) => F.validateItem(b, NOW).length > 0), 'validator: missing title, non-https url, bad/future time, unknown topic or source, primary false, bad precision are rejected', Object.fromEntries(Object.entries(badCases).map(([k, b]) => [k, F.validateItem(b, NOW)])));
+  { // a stored item that fails validation is dropped before the write; valid new items are kept
+    const kvV = fakeKV(); const first = await run(kvV, {}, NOW); const blob = JSON.parse(kvV.raw.get(F.KEY));
+    blob.items.push({ ...good, id: 'bad-stored', title: '' }); kvV.raw.set(F.KEY, JSON.stringify(blob));
+    const puts0 = kvV.puts; const t = await run(kvV, {}, NOW + TICK); const after = JSON.parse(kvV.raw.get(F.KEY));
+    ok(first.out.wrote && kvV.puts === puts0 + 1 && !after.items.some((i) => i.id === 'bad-stored') && after.items.every((i) => F.validateItem(i, NOW + TICK).length === 0), 'validator before write: a stored failing item is rejected and removed with one clean-up write', { puts: kvV.puts - puts0, rejected: t.out.rejected });
+    const puts1 = kvV.puts; await run(kvV, {}, NOW + 2 * TICK);
+    ok(kvV.puts === puts1, 'after the clean-up, an unchanged poll writes nothing');
+    ok(after.items.length > 0 && after.items.every((i) => F.validateItem(i, NOW).length === 0), 'every item written by a normal tick passes the validator', after.items.length);
+  }
+  { // public read
+    const store = new Map();
+    const cache = { match: async (k) => { const v = store.get(k.url); return v ? v.clone() : undefined; }, put: async (k, v) => { store.set(k.url, v); } };
+    const kvR = fakeKV(); await run(kvR, {}, NOW); const gets0 = kvR.gets;
+    const waits = []; const ctx = { waitUntil: (p) => waits.push(p) };
+    const r1 = await F.freeWireRead(new Request('https://w.example/freewire'), { WIRE: kvR }, ctx, { cache, now: NOW }); await Promise.all(waits);
+    const j1 = await r1.json();
+    ok(r1.status === 200 && r1.headers.get('x-freewire-cache') === 'miss' && /public, max-age=60/.test(r1.headers.get('cache-control')) && r1.headers.get('access-control-allow-origin') === 'https://atenra-tech.github.io' && j1.count === j1.items.length && j1.count > 0 && kvR.gets === gets0 + 1, 'GET /freewire: miss reads KV once, returns the items with cache-control public, max-age=60 and CORS', { st: r1.status, cc: r1.headers.get('cache-control'), n: j1.count });
+    const r2 = await F.freeWireRead(new Request('https://w.example/freewire?x=1'), { WIRE: kvR }, ctx, { cache, now: NOW + 1000 });
+    ok(r2.status === 200 && r2.headers.get('x-freewire-cache') === 'hit' && kvR.gets === gets0 + 1 && (await r2.json()).count === j1.count, 'GET /freewire again (even with a query string): served from the edge cache, no KV read');
+    const b = JSON.parse(kvR.raw.get(F.KEY)); b.items.push({ ...good, id: 'bad-public', url: 'ftp://x' }); kvR.raw.set(F.KEY, JSON.stringify(b));
+    const r3 = await F.freeWireRead(new Request('https://w.example/freewire'), { WIRE: kvR }, ctx, { cache: null, now: NOW });
+    ok(!(await r3.json()).items.some((i) => i.id === 'bad-public'), 'public read never serves an item that fails the validator');
+    const h = await W.default.fetch(new Request('https://w.example/freewire', { method: 'POST' }), { WIRE: kvR }, ctx);
+    ok(h.status === 405, 'POST /freewire: 405, reads only');
+    const r4 = await W.default.fetch(new Request('https://w.example/freewire/'), { WIRE: kvR }, ctx);
+    ok(r4.status === 200, 'worker fetch: /freewire/ routes to the public read');
+    ok(F.PUBLIC_TTL_S === 60, 'edge cache TTL is 60 s');
+  }
+  // ---- Post tab read route (GET /desk, KV key desk:refills), 16 Dec: route + test only; window.RP_DESK_KV stays empty until the supervisor OKs it
+  {
+    const store = new Map();
+    const cache = { match: async (k) => { const v = store.get(k.url); return v ? v.clone() : undefined; }, put: async (k, v) => { store.set(k.url, v); } };
+    const waits = []; const ctx = { waitUntil: (q) => waits.push(q) };
+    const kvK = fakeKV(); const refill = JSON.parse(fs.readFileSync(path.join(ROOT, 'desk/cards.json'), 'utf8'));
+    kvK.raw.set(F.DESK_KEY, JSON.stringify({ refills: refill.refills }));
+    const d1 = await F.deskRead(new Request('https://w.example/desk'), { WIRE: kvK }, ctx, { cache }); await Promise.all(waits);
+    ok((await W.default.fetch(new Request('https://w.example/desk/'), { WIRE: kvK }, ctx)).status === 200, 'worker fetch: /desk/ routes to the Post tab read');
+    const j1 = await d1.json();
+    ok(F.DESK_KEY === 'desk:refills' && d1.status === 200 && Array.isArray(j1.refills) && j1.refills.length === refill.refills.length && j1.refills.every((x) => x && x.stories), 'GET /desk: serves KV desk:refills as {refills:[...]} in the shape the Post tab reads', { st: d1.status, n: j1.refills && j1.refills.length });
+    ok(/max-age=60/.test(d1.headers.get('cache-control')) && d1.headers.get('access-control-allow-origin') === 'https://atenra-tech.github.io', 'GET /desk: Cache-Control max-age=60 and CORS for https://atenra-tech.github.io', d1.headers.get('cache-control'));
+    const g0 = kvK.gets; const d2 = await F.deskRead(new Request('https://w.example/desk/?v=2'), { WIRE: kvK }, ctx, { cache });
+    ok(d2.status === 200 && d2.headers.get('x-freewire-cache') === 'hit' && kvK.gets === g0, 'GET /desk again: served from the edge cache, no KV read');
+    ok(kvK.puts === 0, 'GET /desk never writes KV');
+    const kvS = fakeKV(); kvS.raw.set(F.DESK_KEY, JSON.stringify(refill.refills[0]));
+    const d3 = await F.deskRead(new Request('https://w.example/desk'), { WIRE: kvS }, ctx, { cache: null });
+    ok(d3.status === 200 && (await d3.json()).stories, 'GET /desk: a single stored refill is served as is');
+    const d4 = await F.deskRead(new Request('https://w.example/desk'), { WIRE: fakeKV() }, ctx, { cache: null });
+    ok(d4.status === 404 && (await d4.json()).refills.length === 0, 'GET /desk: key missing -> 404 {refills:[]}, so the Post tab falls back to desk/cards.json');
+    const kvB = fakeKV(); kvB.raw.set(F.DESK_KEY, JSON.stringify({ items: [] }));
+    ok((await F.deskRead(new Request('https://w.example/desk'), { WIRE: kvB }, ctx, { cache: null })).status === 404, 'GET /desk: a value that is not a refill set -> 404');
+    ok((await W.default.fetch(new Request('https://w.example/desk', { method: 'POST' }), { WIRE: kvK }, ctx)).status === 405, 'POST /desk: 405, reads only');
+    const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    ok(!idx.split('\n').some((l) => !/^\s*\/\//.test(l) && /window\.RP_DESK_KV\s*=/.test(l)) && /String\(window\.RP_DESK_KV\s*\|\|\s*''\)/.test(idx), 'index.html: window.RP_DESK_KV stays empty (live KV read off until the supervisor OKs it)');
+  }
   ok(!/github_pat_|ghp_|Bearer [A-Za-z0-9]/.test(fs.readFileSync(path.join(ROOT, 'worker/src/freewire.js'), 'utf8')), 'no token in freewire.js');
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'worker/package.json'), 'utf8')); ok(!pj.dependencies, 'worker still has no npm dependencies');
 

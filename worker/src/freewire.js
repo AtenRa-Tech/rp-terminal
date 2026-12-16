@@ -9,7 +9,9 @@
 // KV discipline (free plan: 1,000 writes/day, 100,000 reads/day): ONE key ("freewire:items"), ONE read per tick, ONE write only when the stored set
 // changes (new item, expired item removed, or an undated source seen for the first time). An unchanged poll writes nothing. Worst case: 288 writes/day (one per tick).
 // Subrequests per invocation (free plan 50): every fetch and KV call goes through one counter with a hard budget of MAX_SUBREQ (40).
-// No public read endpoint (the Worker's fetch handler stays 404); a future one must go through the edge cache with a ~60 s TTL.
+// Supervisor conditions: (1) RPT_WIRE is written only when the stored item (card) set changes; (2) the public read GET /freewire goes through the
+// edge cache (caches.default) for PUBLIC_TTL_S = 60 s, so public traffic costs at most about one KV read a minute per location; (3) every item is
+// validated (validateItem) before every write and failing items are rejected (never stored), and the public read serves only items that pass.
 
 export const KEY = "freewire:items";
 export const MAX_SUBREQ = 40;
@@ -224,6 +226,38 @@ export function applyFound(blob0, found, now) {
   return { blob, changed, added };
 }
 
+// ---------- validator (runs before every write) ----------
+export const TOPICS = ["link", "btc", "macro", "other"];
+export const PRECISIONS = ["time", "date", "seen"];
+const str = (x) => typeof x === "string" && x.trim().length > 0;
+// One stored item ("card"). Returns a list of problems; empty = valid.
+export function validateItem(it, now = Date.now()) {
+  const e = [];
+  if (!it || typeof it !== "object") return ["not an object"];
+  if (!str(it.id)) e.push("missing id");
+  if (!str(it.title)) e.push("missing title");
+  else if (it.title.length > 500) e.push("title over 500 characters");
+  if (!str(it.source)) e.push("missing source");
+  if (!str(it.source_id) || !SOURCES.some((s) => s.id === it.source_id)) e.push("unknown source_id");
+  if (!str(it.url) || !/^https:\/\/[^\s/]+/.test(it.url)) e.push("url is not an https link");
+  const p = Date.parse(it.published);
+  if (!Number.isFinite(p)) e.push("published is not a UTC time");
+  else if (p > now + 86400000) e.push("published more than a day in the future");
+  if (!Number.isFinite(Date.parse(it.first_seen))) e.push("first_seen is not a UTC time");
+  if (!TOPICS.includes(it.topic)) e.push("topic not one of link/btc/macro/other");
+  if (!PRECISIONS.includes(it.precision)) e.push("precision not one of time/date/seen");
+  if (it.primary !== true) e.push("primary is not true");
+  if (typeof it.breaking_ok !== "boolean") e.push("breaking_ok is not true or false");
+  return e;
+}
+// Splits items into kept and rejected ([{ id, errors }]). Pure.
+export function validateItems(items, now = Date.now()) {
+  const kept = [], rejected = [];
+  for (const it of Array.isArray(items) ? items : []) { const errors = validateItem(it, now); if (errors.length) rejected.push({ id: it && it.id, errors }); else kept.push(it); }
+  return { kept, rejected };
+}
+const idKey = (items) => JSON.stringify((items || []).map((i) => i && i.id).slice().sort());
+
 // ---------- tick ----------
 export function dueSources(now, sources = SOURCES) {
   const slot = Math.floor(now / TICK_MS);
@@ -273,11 +307,80 @@ export async function freeWireTick(env, deps = {}) {
     ...other.map(run),
   ]);
   const { blob, changed, added } = applyFound(blob0, found, now);
-  out.added = added.length;
-  if (changed) {
+  // validator before every write: failing items are rejected (dropped from the set; their ids stay in seen, so they are not retried)
+  const { kept, rejected } = validateItems(blob.items, now);
+  if (rejected.length) { blob.items = kept; out.rejected = rejected.slice(0, 10); }
+  const stored = blob0 && blob0.v === 1 && Array.isArray(blob0.items) ? blob0.items : [];
+  const storedOk = validateItems(stored, now).kept;
+  out.added = added.filter((i) => kept.includes(i)).length;
+  // write only when something in the stored blob changes: a new item, an expired item removed, a stored item that fails validation removed, or
+  // one-time bookkeeping (undated-source baseline, a remembered old DTCC release). An unchanged poll writes nothing.
+  const itemsChanged = idKey(kept) !== idKey(storedOk) || storedOk.length !== stored.length;
+  if (changed || storedOk.length !== stored.length) {
     try { spend(); await kv.put(KEY, JSON.stringify(blob)); out.wrote = true; } catch (e) { out.failed.push(`kv put: ${String((e && e.message) || e).slice(0, 80)}`); }
   }
   out.items = (blob.items || []).length; out.sample = added.slice(0, 3).map((i) => `${i.topic} ${i.title}`.slice(0, 100));
   log(JSON.stringify(out));
   return out;
+}
+
+// ---------- public read (GET /freewire), through the edge cache for ~60 s ----------
+export const PUBLIC_PATH = "/freewire";
+export const PUBLIC_TTL_S = 60;
+export const PUBLIC_ORIGIN = "https://atenra-tech.github.io";
+const PUBLIC_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": `public, max-age=${PUBLIC_TTL_S}, s-maxage=${PUBLIC_TTL_S}`,
+  "access-control-allow-origin": PUBLIC_ORIGIN, // the Post tab on GitHub Pages (PR #60) reads cross-origin
+  vary: "Origin",
+  "x-content-type-options": "nosniff",
+};
+const unavailable = () => new Response(JSON.stringify({ error: "unavailable" }), { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+export async function freeWireRead(request, env, ctx, deps = {}) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  const cache = deps.cache !== undefined ? deps.cache : (typeof caches !== "undefined" ? caches.default : null);
+  const u = new URL(request.url); u.pathname = PUBLIC_PATH; u.search = ""; // one cache entry per host; query strings cannot bust the cache
+  const key = new Request(u.toString(), { method: "GET" });
+  if (cache) {
+    const hit = await cache.match(key);
+    if (hit) { const h = new Headers(hit.headers); h.set("x-freewire-cache", "hit"); return new Response(request.method === "HEAD" ? null : hit.body, { status: hit.status, headers: h }); }
+  }
+  if (!env || !env.WIRE) return unavailable();
+  let blob = null;
+  try { blob = await env.WIRE.get(KEY, "json"); } catch (e) { return unavailable(); }
+  const now = deps.now != null ? deps.now : Date.now();
+  const items = validateItems(blob && blob.v === 1 ? blob.items : [], now).kept;
+  const body = JSON.stringify({ v: 1, generated_at: iso(now), count: items.length, items });
+  if (cache) { const put = cache.put(key, new Response(body, { status: 200, headers: PUBLIC_HEADERS })); if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put; }
+  return new Response(request.method === "HEAD" ? null : body, { status: 200, headers: { ...PUBLIC_HEADERS, "x-freewire-cache": "miss" } });
+}
+
+// ---------- Post tab read (GET /desk): the RPT_WIRE refill set for window.RP_DESK_KV (#60), same edge cache, ~60 s ----------
+// Serves the KV value at DESK_KEY as stored: {refills:[...]} or a single refill ({stories:{...}}). Read only; nothing in this Worker writes that key.
+// Missing or shapeless value -> 404 {"refills":[]}, so the Post tab falls back to desk/cards.json. RP_DESK_KV stays empty until the supervisor OKs switching it on.
+export const DESK_PATH = "/desk";
+export const DESK_KEY = "desk:refills";
+const isRefill = (x) => x && typeof x === "object" && x.stories && typeof x.stories === "object";
+export function deskShapeOk(j) {
+  if (Array.isArray(j && j.refills)) return j.refills.length > 0 && j.refills.every(isRefill);
+  return !!isRefill(j);
+}
+export async function deskRead(request, env, ctx, deps = {}) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  const cache = deps.cache !== undefined ? deps.cache : (typeof caches !== "undefined" ? caches.default : null);
+  const u = new URL(request.url); u.pathname = DESK_PATH; u.search = "";
+  const key = new Request(u.toString(), { method: "GET" });
+  if (cache) {
+    const hit = await cache.match(key);
+    if (hit) { const h = new Headers(hit.headers); h.set("x-freewire-cache", "hit"); return new Response(request.method === "HEAD" ? null : hit.body, { status: hit.status, headers: h }); }
+  }
+  if (!env || !env.WIRE) return unavailable();
+  let j = null;
+  try { j = await env.WIRE.get(DESK_KEY, "json"); } catch (e) { return unavailable(); }
+  const okShape = deskShapeOk(j);
+  const status = okShape ? 200 : 404;
+  const body = JSON.stringify(okShape ? j : { refills: [] });
+  const headers = PUBLIC_HEADERS;
+  if (cache) { const put = cache.put(key, new Response(body, { status, headers })); if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put; }
+  return new Response(request.method === "HEAD" ? null : body, { status, headers: { ...headers, "x-freewire-cache": "miss" } });
 }

@@ -14,7 +14,7 @@
 //   4. heartbeat (optional HEARTBEAT_URL, healthchecks.io style): ping on a clean tick, <url>/fail when any feed is past its shared
 //      freshness limit (same checks as .github/scripts/data_age.py) or the timer itself could not do its job (GitHub API error, bad token).
 // Secrets only from env (GH_TOKEN, HEARTBEAT_URL); neither is ever logged or sent anywhere except its own host.
-import { freeWireTick } from "./freewire.js";
+import { freeWireTick, freeWireRead, PUBLIC_PATH, deskRead, DESK_PATH } from "./freewire.js";
 import { DISPATCH_DERIVS_H, LAST_RUN_MAX_MIN, MACRO_FETCH_LIMIT_H, BATCH_UTC, ONE_PER_HOUR_MIN, ACTIVE, BATCH_MAX_FAILED, BATCH_RETRY_H, FULL_TITLE } from "./limits.js";
 
 export const FREE_WIRE_CRON = "*/5 * * * *";
@@ -190,6 +190,12 @@ export async function tick(env, deps = {}) {
 export default {
   // "*/5 * * * *" = Free Wire (src/freewire.js, official sources -> KV); anything else is the hourly refresh tick
   async scheduled(event, env, ctx) { ctx.waitUntil(event && event.cron === FREE_WIRE_CRON ? freeWireTick(env) : tick(env)); },
-  // no manual trigger over HTTP (workers_dev/preview_urls are off anyway): runs only on the cron
-  async fetch() { return new Response("not found", { status: 404 }); },
+  // no manual trigger over HTTP: the only routes are the public reads GET /freewire and GET /desk (Post tab refills), both served through the edge cache for ~60 s; anything else is 404
+  async fetch(request, env, ctx) {
+    if (!request || !request.url) return new Response("not found", { status: 404 });
+    const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
+    if (path === PUBLIC_PATH) return freeWireRead(request, env, ctx);
+    if (path === DESK_PATH) return deskRead(request, env, ctx);
+    return new Response("not found", { status: 404 });
+  },
 };

@@ -3,7 +3,7 @@
 name = "rpt-refresh-timer"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
-# no public URL: the worker only runs on its cron trigger
+# no public URL by default: the worker runs on its cron triggers; GET /freewire (Free Wire public read, edge-cached 60 s) is served only if a route/custom domain or workers.dev is enabled later
 workers_dev = false
 preview_urls = false
 
