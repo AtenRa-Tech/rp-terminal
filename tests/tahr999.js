@@ -175,7 +175,7 @@ ok(JSON.stringify(local.bands)==='[0.45,1.2]'&&['t','price','dca200','ahr','sour
   ok(!drawn.some(t=>/[\u2013\u2014]/.test(t)||/\b(buy|sell|accumulat)/i.test(t)),'AHR999 export text: no dashes, no buy/sell wording');
   await pg.click('#ahrExp');
   let f=null;for(let i=0;i<60&&!f;i++){await new Promise(z=>setTimeout(z,500));f=fs.readdirSync(dl).find(x=>/\.png$/.test(x))}
-  let dim=null;if(f){const b2=fs.readFileSync(path.join(dl,f));dim=[b2.readUInt32BE(16),b2.readUInt32BE(20)];fs.copyFileSync(path.join(dl,f),'/workspace/ahr999-shots/ahr999-export.png')}
+  let dim=null;if(f){const b2=fs.readFileSync(path.join(dl,f));dim=[b2.readUInt32BE(16),b2.readUInt32BE(20)];process.env.AHR_SHOTS&&fs.existsSync(process.env.AHR_SHOTS)&&fs.copyFileSync(path.join(dl,f),path.join(process.env.AHR_SHOTS,'ahr999-export.png'))}
   ok(f&&/^ahr999-/.test(f)&&dim&&dim[0]===7680&&dim[1]===4320,'AHR999 export button downloads an 8K PNG',[f,dim]);
   ok(errs.length===0,'AHR999 export: no page errors',errs);
   await pg.close()}
