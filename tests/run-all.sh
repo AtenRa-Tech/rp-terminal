@@ -13,6 +13,8 @@ echo "== tokx_first (py)"; python3 tokx_first.py || { echo '!! tokx_first failed
 echo "== tnyse (py)"; python3 tnyse.py || { echo '!! tnyse failed'; bad=1; }
 echo "== tetf_checked (py)"; python3 tetf_checked.py || { echo '!! tetf_checked failed'; bad=1; }
 echo "== tworker (js)"; node tworker.js || { echo '!! tworker failed'; bad=1; }
+# 17 Dec (run 49965027866): Post tab must not throw when shared/desk-validate.js is missing, fails once or is slow
+echo "== tdeskguard (js)"; node tdeskguard.js || { echo '!! tdeskguard failed'; bad=1; }
 # 10 Dec: Free Wire (official sources -> KV RPT_WIRE): saved feeds under tests/fixtures/freewire, mocked fetch and KV, no network
 echo "== tfreewire (js)"; node tfreewire.js || { echo '!! tfreewire failed'; bad=1; }
 # 24 Nov reliability: browser launch retried once (smoke), C6 on the fixture's time at 23:59Z/00:01Z, Pages deploy single retry (static + actionlint)
