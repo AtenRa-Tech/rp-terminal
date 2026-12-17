@@ -36,4 +36,6 @@ echo "== tfxh10 (py)"; python3 tfxh10.py || { echo '!! tfxh10 failed'; bad=1; }
 echo "== tfxh10_expiry (py)"; python3 tfxh10_expiry.py || { echo '!! tfxh10_expiry failed'; bad=1; }
 echo "== tetfstale"; out=$(timeout 1200 node -r ./freeze/preload.js tetfstale.js 2>&1); rc=$?; echo "$out" | tail -n 40
 if [ $rc -ne 0 ] || echo "$out" | grep -qE '^FAIL |FAILS: [1-9]'; then echo "!! tetfstale failed (rc=$rc)"; bad=1; fi
+# 17 Dec: AHR999 chart (job math: 1-day shift, geometric 200-day cost; card, ranges, missing-file pending state)
+echo "== tahr999 (js)"; node tahr999.js || { echo "!! tahr999 failed"; bad=1; }
 exit $bad
