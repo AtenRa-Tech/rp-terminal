@@ -103,7 +103,7 @@ ok(JSON.stringify(local.bands)==='[0.45,1.2]'&&['t','price','dca200','ahr','sour
   await new Promise(z=>setTimeout(z,500));
   ok(errs.length===0,'missing data/ahr999.json: no page errors',errs);
   await pg.close()}
- // 17 Dec (RP): coin cards show exactly ONE price, the live watchlist price (D.mk current_price) with its UTC time; footer "Indicators: <date> UTC close"
+ // 17 Dec (RP): coin cards show exactly ONE price, the live watchlist price (D.mk current_price) with its UTC time; footer "RSI, EMA, MACD, volatility: <date> UTC close"
  {const pg=await b.newPage();await pg.setViewport({width:412,height:915});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
   await pg.goto(URL+(URL.includes('?')?'&':'?')+'v='+Date.now(),{waitUntil:'domcontentloaded',timeout:90000});
   await pg.waitForFunction(()=>window.RP_READY,{timeout:150000}).catch(()=>{});
@@ -112,7 +112,7 @@ ok(JSON.stringify(local.bands)==='[0.45,1.2]'&&['t','price','dca200','ahr','sour
   const read=()=>pg.evaluate(()=>{const out=[];for(const c of document.querySelectorAll('#ins .card')){const px=c.querySelector('[data-px]');if(!px)continue;const id=px.dataset.px,a=D.ins[id],mk=D.mk[id]||{};
     const stats=[...c.querySelectorAll('.stat')];const priceStats=stats.filter(e=>/^Price|close \(UTC\)$/.test(e.querySelector('.k').textContent.trim()));
     const P=coinPx(id,a);out.push({id,cells:priceStats.length,label:px.querySelector('.k').textContent.trim(),val:px.querySelector('.v').textContent.trim(),live:mk.current_price??null,wantLive:mk.current_price!=null?money(mk.current_price*R()):null,
-     close:a?money(a.last*R()):null,closeTxt:a&&a.last!=null?String(+(a.last*R()).toPrecision(8)):null,livePx:P.live,ind:(c.querySelector('[data-ind]')||{}).textContent||null,wantInd:a&&a.asof?'Indicators: '+dShort(a.asof)+' UTC close':null,
+     close:a?money(a.last*R()):null,closeTxt:a&&a.last!=null?String(+(a.last*R()).toPrecision(8)):null,livePx:P.live,ind:(c.querySelector('[data-ind]')||{}).textContent||null,wantInd:a&&a.asof?'RSI, EMA, MACD, volatility: '+dShort(a.asof)+' UTC close':null,
      closedDay:a&&a.asof?a.asof+864e5<=Date.now():null,text:c.innerText})}
    // watchlist prices on screen
    const wl={};S.watch.forEach(w=>{wl[w.id]=D.mk[w.id]&&D.mk[w.id].current_price!=null?money(D.mk[w.id].current_price*R()):null});return{out,wl}});
@@ -121,21 +121,41 @@ ok(JSON.stringify(local.bands)==='[0.45,1.2]'&&['t','price','dca200','ahr','sour
   ok(r.out.length>0&&r.out.every(x=>x.livePx&&x.val===x.wantLive&&x.val===r.wl[x.id]),'coin cards: the price is the live watchlist price (D.mk current_price)',r.out.map(x=>[x.id,x.val,x.wantLive,r.wl[x.id]]));
   ok(r.out.every(x=>/^Price · \d{1,2} \w{3} \d{2}:\d{2} UTC$/.test(x.label)),'coin cards: live price labelled with its UTC time',r.out.map(x=>x.label));
   ok(r.out.every(x=>x.val===x.close||!x.text.includes(x.close)),'coin cards: the closed day price is not shown next to the live price',r.out.map(x=>[x.val,x.close]));
-  ok(r.out.length>0&&r.out.every(x=>x.wantInd&&x.ind===x.wantInd&&x.closedDay===true),'coin cards: footer "Indicators: <date> UTC close" uses the date of the closed candle used',r.out.map(x=>[x.ind,x.wantInd]));
+  ok(r.out.length>0&&r.out.every(x=>x.wantInd&&x.ind===x.wantInd&&x.closedDay===true),'coin cards: footer "RSI, EMA, MACD, volatility: <date> UTC close" uses the date of the closed candle used',r.out.map(x=>[x.ind,x.wantInd]));
   console.log('coin cards',JSON.stringify(r.out.map(x=>[x.id,x.label,x.val,x.close,x.ind])));
   // exported insight card uses the same single price
   const ex=await pg.evaluate(()=>{const logs=[];const o=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){logs.push(String(t));return o.call(this,t,...a)};
    const res={};try{for(const w of S.watch){logs.length=0;const cv=document.createElement('canvas');cv.width=1600;cv.height=900;drawCard(cv.getContext('2d'),1600,900,'insight',w);const a=D.ins[w.id],P=coinPx(w.id,a);
-    res[w.id]={drawn:logs.slice(),price:P.v==null?null:money(P.v*R()),label:P.k,close:a?money(a.last*R()):null,ind:a&&a.asof?'Indicators: '+dShort(a.asof)+' UTC close':null}}}finally{CanvasRenderingContext2D.prototype.fillText=o}return res});
+    res[w.id]={drawn:logs.slice(),price:P.v==null?null:money(P.v*R()),label:P.k,close:a?money(a.last*R()):null,ind:a&&a.asof?'RSI, EMA, MACD, volatility: '+dShort(a.asof)+' UTC close':null}}}finally{CanvasRenderingContext2D.prototype.fillText=o}return res});
   const exv=Object.entries(ex);
   ok(exv.length>0&&exv.every(([,x])=>x.price&&x.drawn.includes(x.price)&&x.drawn.some(t=>t.includes(x.label))),'insight card export: shows the same single live price and its UTC time label',exv.map(([k,x])=>[k,x.price,x.label,x.drawn.filter(t=>/\$/.test(t)).slice(0,6)]));
   ok(exv.every(([,x])=>x.price===x.close||!x.drawn.includes(x.close)),'insight card export: closed day price not shown as a second price',exv.map(([k,x])=>[k,x.price,x.close]));
-  ok(exv.every(([,x])=>x.ind&&x.drawn.some(t=>t.includes(x.ind))),'insight card export: carries "Indicators: <date> UTC close"',exv.map(([k,x])=>x.ind));
+  ok(exv.every(([,x])=>x.ind&&x.drawn.some(t=>t.includes(x.ind))),'insight card export: carries "RSI, EMA, MACD, volatility: <date> UTC close"',exv.map(([k,x])=>x.ind));
   // live price unavailable: the close with its date label is the single price
   const fb=await pg.evaluate(async()=>{const save={};S.watch.forEach(w=>{save[w.id]=D.mk[w.id]});S.watch.forEach(w=>{if(D.mk[w.id])D.mk[w.id]={...D.mk[w.id],current_price:null}});await renderInsights();
    const out=[];for(const c of document.querySelectorAll('#ins .card')){const px=c.querySelector('[data-px]');if(!px)continue;const a=D.ins[px.dataset.px];out.push({label:px.querySelector('.k').textContent.trim(),val:px.querySelector('.v').textContent.trim(),want:a?dShort(a.asof)+' close (UTC)':null,wantV:a?money(a.last*R()):null,cells:[...c.querySelectorAll('.stat')].filter(e=>/^Price|close \(UTC\)$/.test(e.querySelector('.k').textContent.trim())).length})}
    S.watch.forEach(w=>{D.mk[w.id]=save[w.id]});await renderInsights();return out});
   ok(fb.length>0&&fb.every(x=>x.cells===1&&x.label===x.want&&x.val===x.wantV),'live price unavailable: the close with its date label is the single price',fb);
+  // 17 Dec (CRYPTO GOD): live price drives 30D, From 52w high, bias 30d and price vs 200-day EMA; fallback uses closes
+  const lv=await pg.evaluate(()=>{const out=[];for(const c of document.querySelectorAll('#ins .card')){const px=c.querySelector('[data-px]');if(!px)continue;const id=px.dataset.px,a=D.ins[id];if(!a)continue;
+   const st=[...c.querySelectorAll('.stat')];const g=k=>{const e=st.find(e=>e.querySelector('.k').textContent.trim()===k);return e?e.querySelector('.v').textContent.trim():null};
+   const L=D.mk[id].current_price,w30=a.c30>0?(L/a.c30-1)*100:null,wHi=a.hi52>0?(L/Math.max(a.hi52,L)-1)*100:null;
+   const ema=(c.innerText.match(/Price is [\d.]+% (above|below) the 200-day EMA/)||[null])[0],wE=a.ema200>0?`Price is ${Math.abs((L/a.ema200-1)*100).toFixed(1)}% ${L>=a.ema200?'above':'below'} the 200-day EMA`:null;
+   out.push({id,d30:g('30d'),w30:w30==null?null:pct(w30,1),hi:g('From 52w high'),wHi:wHi==null?null:pct(wHi,1),bias:(c.querySelector('.bias')||{}).textContent,wBias:w30==null?'30d \u2014':`30d ${w30>=0?'up':'down'}, ${pct(w30,1)}`,ema,wE,c30:a.c30,ema200:a.ema200})}
+   return out});
+  ok(lv.length>0&&lv.every(x=>x.c30>0&&x.d30===x.w30),'coin cards (live): 30D = live / close 30 days ago - 1',lv.map(x=>[x.id,x.d30,x.w30]));
+  ok(lv.every(x=>x.hi===x.wHi),'coin cards (live): From 52w high = live / max(52w high, live) - 1',lv.map(x=>[x.id,x.hi,x.wHi]));
+  ok(lv.every(x=>x.bias===x.wBias),'coin cards (live): bias badge 30d uses the live price',lv.map(x=>[x.id,x.bias,x.wBias]));
+  ok(lv.every(x=>x.ema===x.wE),'coin cards (live): price vs 200-day EMA line uses the live price',lv.map(x=>[x.id,x.ema,x.wE]));
+  const exl=await pg.evaluate(()=>{const logs=[];const o=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){logs.push(String(t));return o.call(this,t,...a)};
+   const res={};try{for(const w of S.watch){const a=D.ins[w.id];if(!a)continue;logs.length=0;const cv=document.createElement('canvas');cv.width=1600;cv.height=900;drawCard(cv.getContext('2d'),1600,900,'insight',w);const V=coinView(w.id,a);const i=logs.indexOf(V.P.live?'From 52w high':'From 52w high (close)');
+    res[w.id]={bias:V.bias,hasBias:logs.includes(V.bias),hi:pct(V.fromHi,1),d30:pct(V.ch30,1),hiDrawn:i>=0?logs[i+1]:null,has30:logs.includes(pct(V.ch30,1)),ema:V.pts.find(t=>/^Price is /.test(t))||null,drawn:logs.slice()}}}finally{CanvasRenderingContext2D.prototype.fillText=o}return Object.entries(res)});
+  ok(exl.length>0&&exl.every(([,x])=>x.hasBias&&x.has30&&x.hiDrawn===x.hi&&(!x.ema||x.drawn.some(t=>t.includes(x.ema)))),'insight card export: bias, 30d, From 52w high and EMA line use the same live-price values',exl.map(([k,x])=>[k,x.hasBias,x.has30,x.hiDrawn,x.hi]));
+  const fbl=await pg.evaluate(async()=>{const save={};S.watch.forEach(w=>{save[w.id]=D.mk[w.id]});S.watch.forEach(w=>{if(D.mk[w.id])D.mk[w.id]={...D.mk[w.id],current_price:null}});await renderInsights();
+   const out=[];for(const c of document.querySelectorAll('#ins .card')){const px=c.querySelector('[data-px]');if(!px)continue;const a=D.ins[px.dataset.px];if(!a)continue;const st=[...c.querySelectorAll('.stat')];const g=k=>{const e=st.find(e=>e.querySelector('.k').textContent.trim()===k);return e?e.querySelector('.v').textContent.trim():null};
+    out.push({d30:g('30d'),w30:pct(a.ch30,1),hi:g('From 52w high'),wHi:pct(a.fromHi,1),bias:(c.querySelector('.bias')||{}).textContent,wBias:a.bias})}
+   S.watch.forEach(w=>{D.mk[w.id]=save[w.id]});await renderInsights();return out});
+  ok(fbl.length>0&&fbl.every(x=>x.d30===x.w30&&x.hi===x.wHi&&x.bias===x.wBias),'live price unavailable: 30D, From 52w high and bias stay on the close',fbl);
   ok(errs.length===0,'coin cards: no page errors',errs);
   await pg.close()}
  // AHR999 export button
