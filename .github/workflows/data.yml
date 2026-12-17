@@ -118,6 +118,12 @@ jobs:
         continue-on-error: true
         run: python scripts/fetch_market.py
 
+      # 17 Dec: AHR999 chart. Rebuilds the full daily BTC/USD history (blockchain.com back to 2010 + Coinbase completed closes) and writes
+      # data/ahr999.json only when the series changed. On a source failure the previous file stays (continue-on-error).
+      - name: AHR999 index (hourly, daily closes)
+        continue-on-error: true
+        run: python scripts/fetch_ahr999.py
+
       - name: Macro data (daily batch, or any run once macro.json checked_at is >= 6h old; daily FRED series re-pulled in full each run)
         if: steps.plan.outputs.full == 'true' || steps.plan.outputs.macro == 'true'
         continue-on-error: true
