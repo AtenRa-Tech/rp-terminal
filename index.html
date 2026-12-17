@@ -662,7 +662,7 @@ async function analyze(w){const d0=await klines(w,'1d',400),open=d0.t.at(-1)+864
   if(B.up[N-1]!=null){const bw=(B.up[N-1]-B.lo[N-1])/B.mid[N-1]*100;const bws=[];for(let i=N-120;i<N;i++)if(B.up[i]!=null)bws.push((B.up[i]-B.lo[i])/B.mid[i]*100);const rk=bws.filter(x=>x<bw).length/bws.length;if(rk<.15)pts.push(`Bollinger bands are ${bw.toFixed(1)}% wide, in the bottom 15% of 120 days.`)}
   if(dv&&dv.f!=null&&isFinite(dv.f)){const f=dv.f*100,fs=fundSt(f);pts.push(`Funding ${f.toFixed(4)}% per 8h (${dv.src}, settled ${dv.ft?hmU2(dv.ft):'—'}), ${fs==='Funding positive'?'above':fs==='Funding negative'?'below':'inside'} the ±0.01% neutral band.`)}
   const ch30=N>30?(last/c[N-31]-1)*100:null,bias=ch30==null?'30d —':`30d ${ch30>=0?'up':'down'}, ${pct(ch30,1)}`;
-  return{w,last,ch30,rsi:R1,vol,hi52,lo52,fromHi:(last/hi52-1)*100,c30:N>30?c[N-31]:null,ema200:E2??null,dv,bias,pts,src:d0.src||'Binance',pair:d0.pair,asof:d.t[N-1],rets:c.slice(-31).map((v,i,a)=>i?Math.log(v/a[i-1]):null).slice(1),cl:{t:d.t.slice(-45),v:c.slice(-45)}}}
+  return{w,last,ch30,rsi:R1,vol,hi52,lo52,fromHi:(last/hi52-1)*100,c30:N>30?c[N-31]:null,c30live:N>30?c[N-30]:null,ema200:E2??null,dv,bias,pts,src:d0.src||'Binance',pair:d0.pair,asof:d.t[N-1],rets:c.slice(-31).map((v,i,a)=>i?Math.log(v/a[i-1]):null).slice(1),cl:{t:d.t.slice(-45),v:c.slice(-45)}}}
 const biasCls=b=>'b-nt';
 const biasCol=b=>TH.ac;
 // ---------- POST CARDS
@@ -1177,9 +1177,9 @@ function coinPx(id,a){const mk=D.mk[id],lp=mk&&mk.current_price!=null?+mk.curren
   if(a&&a.last>0)return{live:false,v:a.last,k:(a.asof?dShort(a.asof)+' ':'')+'close (UTC)',t:a.asof||null};
   return{live:false,v:null,k:'Price',t:null}}
 // 17 Dec (CRYPTO GOD): when the card shows the live price, 30D, From 52w high, the bias badge's 30d and the price vs 200-day EMA line use that live price.
-// 30D = live / close 30 days before the last close - 1; From 52w high = live / max(52w high, live) - 1. On the close fallback they stay as computed from closes.
+// 30D = live / c[N-30] - 1 (live is the day after the last close, so 30 days back is c[N-30], e.g. 17 Dec live vs 17 Nov close); From 52w high = live / max(52w high, live) - 1. On the close fallback they stay as computed from closes.
 function coinView(id,a){const P=coinPx(id,a);if(!P.live||!a)return{P,ch30:a?a.ch30:null,fromHi:a?a.fromHi:null,bias:a?a.bias:null,pts:a?a.pts:[]};
-  const L=P.v,ch30=a.c30>0?(L/a.c30-1)*100:null,fromHi=a.hi52>0?(L/Math.max(a.hi52,L)-1)*100:null;
+  const L=P.v,ch30=a.c30live>0?(L/a.c30live-1)*100:null,fromHi=a.hi52>0?(L/Math.max(a.hi52,L)-1)*100:null;
   const bias=ch30==null?'30d —':`30d ${ch30>=0?'up':'down'}, ${pct(ch30,1)}`;
   const pts=(a.pts||[]).map(t=>/^Price is /.test(t)&&a.ema200>0?`Price is ${Math.abs((L/a.ema200-1)*100).toFixed(1)}% ${L>=a.ema200?'above':'below'} the 200-day EMA.`:t);
   return{P,ch30,fromHi,bias,pts}}

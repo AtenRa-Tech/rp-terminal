@@ -139,11 +139,13 @@ ok(JSON.stringify(local.bands)==='[0.45,1.2]'&&['t','price','dca200','ahr','sour
   // 17 Dec (CRYPTO GOD): live price drives 30D, From 52w high, bias 30d and price vs 200-day EMA; fallback uses closes
   const lv=await pg.evaluate(()=>{const out=[];for(const c of document.querySelectorAll('#ins .card')){const px=c.querySelector('[data-px]');if(!px)continue;const id=px.dataset.px,a=D.ins[id];if(!a)continue;
    const st=[...c.querySelectorAll('.stat')];const g=k=>{const e=st.find(e=>e.querySelector('.k').textContent.trim()===k);return e?e.querySelector('.v').textContent.trim():null};
-   const L=D.mk[id].current_price,w30=a.c30>0?(L/a.c30-1)*100:null,wHi=a.hi52>0?(L/Math.max(a.hi52,L)-1)*100:null;
+   const L=D.mk[id].current_price,cv=a.cl.v,ct=a.cl.t,base=cv[cv.length-30],w30=base>0?(L/base-1)*100:null,wHi=a.hi52>0?(L/Math.max(a.hi52,L)-1)*100:null;
    const ema=(c.innerText.match(/Price is [\d.]+% (above|below) the 200-day EMA/)||[null])[0],wE=a.ema200>0?`Price is ${Math.abs((L/a.ema200-1)*100).toFixed(1)}% ${L>=a.ema200?'above':'below'} the 200-day EMA`:null;
-   out.push({id,d30:g('30d'),w30:w30==null?null:pct(w30,1),hi:g('From 52w high'),wHi:wHi==null?null:pct(wHi,1),bias:(c.querySelector('.bias')||{}).textContent,wBias:w30==null?'30d \u2014':`30d ${w30>=0?'up':'down'}, ${pct(w30,1)}`,ema,wE,c30:a.c30,ema200:a.ema200})}
+   out.push({id,d30:g('30d'),w30:w30==null?null:pct(w30,1),hi:g('From 52w high'),wHi:wHi==null?null:pct(wHi,1),bias:(c.querySelector('.bias')||{}).textContent,wBias:w30==null?'30d \u2014':`30d ${w30>=0?'up':'down'}, ${pct(w30,1)}`,ema,wE,c30:a.c30,c30live:a.c30live,base,baseT:ct[ct.length-30],old31:cv[cv.length-31],lastT:ct[ct.length-1],lastV:cv[cv.length-1],ch30:a.ch30,ema200:a.ema200})}
    return out});
-  ok(lv.length>0&&lv.every(x=>x.c30>0&&x.d30===x.w30),'coin cards (live): 30D = live / close 30 days ago - 1',lv.map(x=>[x.id,x.d30,x.w30]));
+  ok(lv.length>0&&lv.every(x=>x.base>0&&x.d30===x.w30),'coin cards (live): 30D = live / close 30 days before today - 1',lv.map(x=>[x.id,x.d30,x.w30]));
+  // pins the index: live 30D base is c[N-30] (29 days before the last close, e.g. 17 Nov for a 16 Dec last close), closed 30D base stays c[N-31]
+  ok(lv.length>0&&lv.every(x=>x.c30live===x.base&&x.c30===x.old31&&x.baseT===x.lastT-29*864e5&&Math.abs(x.ch30-((x.lastV/x.old31-1)*100))<1e-9),'coin cards (live): 30D divisor is c[N-30], 29 days before the last close; closed-candle c30 stays c[N-31]',lv.map(x=>[x.id,x.c30live,x.base,x.c30,x.old31,new Date(x.baseT).toISOString().slice(0,10),new Date(x.lastT).toISOString().slice(0,10)]));
   ok(lv.every(x=>x.hi===x.wHi),'coin cards (live): From 52w high = live / max(52w high, live) - 1',lv.map(x=>[x.id,x.hi,x.wHi]));
   ok(lv.every(x=>x.bias===x.wBias),'coin cards (live): bias badge 30d uses the live price',lv.map(x=>[x.id,x.bias,x.wBias]));
   ok(lv.every(x=>x.ema===x.wE),'coin cards (live): price vs 200-day EMA line uses the live price',lv.map(x=>[x.id,x.ema,x.wE]));
