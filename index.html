@@ -2729,7 +2729,7 @@ function drawXCard(ctx,W,H,key){const M=XBUILD[key]();
    let gap=1;if(M.fill){const h=xBlocks(ctx,M.blocks,m,top,w,u,s,false,Infinity);if(h>0&&h<bottom-top){for(let g=1.6;g>1;g-=0.05){if(xBlocks(ctx,M.blocks,m,top,w,u,s,false,Infinity,g)<=bottom-top){gap=g;break}}}}
    xBlocks(ctx,M.blocks,m,top,w,u,s,true,bottom,gap)}
   return M}
-function xBtn(k){return '<button class="btn sm" data-xe="'+k+'" title="Export this card as an 8K PNG">Card 8K ⬇</button>'}
+function xBtn(k){return '<button class="btn sm" data-xe="'+k+'" style="white-space:nowrap;flex:none" title="Export this card as an 8K PNG">Card 8K ⬇</button>'}
 function xMount(){try{
   const put=(h3,k)=>{if(h3&&!h3.querySelector('[data-xe="'+k+'"]'))h3.insertAdjacentHTML('beforeend',xBtn(k))};
   put($('#s-markets .card h3'),'glob');put($('#wlCard h3'),'wl');put($('#trend')?.closest('.card')?.querySelector('h3'),'trend');
