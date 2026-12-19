@@ -10,8 +10,13 @@ Sources
 
 If a source fails, the previous copy of that series is kept from the existing
 data/macro.json and the series id is listed in "failed"; the job never aborts.
+
+19 Dec 2026: FRED's CDN (Akamai) answers fredgraph.csv with HTTP 403 "Access Denied" for part of the
+series on a run (9 of 14 at 05:34 UTC), whatever the User-Agent. FRED requests are paced, a 403/429 is retried
+once after a pause, and a series FRED still refuses comes from the official free, keyless source behind it
+(fallbacks, see below). Only when the fallback fails too is the previous copy kept and the id listed in "failed".
 """
-import csv, datetime as dt, io, json, os, re, sys, time, urllib.request
+import csv, datetime as dt, io, json, os, random, re, sys, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "macro.json")
@@ -54,10 +59,14 @@ def write_json(path, obj):
     os.replace(tmp, path)
 
 def get(url, timeout=45, tries=3, ua=None):
+    """Signature unchanged (offline tests monkeypatch get with a 1-arg mock): FRED CSV requests get FRED_HEADERS here."""
     last = None
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": ua or UA, "Accept": "*/*", "Cache-Control": "no-cache"})
+            h = {"User-Agent": ua or UA, "Accept": "*/*", "Cache-Control": "no-cache"}
+            if "fred.stlouisfed.org/graph/fredgraph.csv" in url:
+                h.update(FRED_HEADERS)
+            req = urllib.request.Request(url, headers=h)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:  # noqa
@@ -66,8 +75,29 @@ def get(url, timeout=45, tries=3, ua=None):
     raise last
 
 
+FRED_PACE_S = 1.5          # polite pause (+ jitter) between FRED CSV requests
+FRED_403_PAUSE_S = 3.0     # one more try after this pause when FRED answers 403 / 429
+FRED_TIMEOUT_S = 8         # short timeout, one attempt: a FRED hang goes straight to the fallback
+FRED_HEADERS = {"Accept": "text/csv,*/*", "Accept-Language": "en-US,en;q=0.9"}
+_fred_calls = [0]
+
+
+def _pace():
+    if _fred_calls[0]:
+        time.sleep(FRED_PACE_S + random.uniform(0, 0.75))
+    _fred_calls[0] += 1
+
+
 def fred(sid):
-    raw = get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}").decode("utf-8")
+    _pace()
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}"
+    try:
+        raw = get(url, timeout=FRED_TIMEOUT_S, tries=1).decode("utf-8")
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429):
+            raise
+        time.sleep(FRED_403_PAUSE_S + random.uniform(0, 2))
+        raw = get(url, timeout=FRED_TIMEOUT_S, tries=1).decode("utf-8")
     rows = list(csv.reader(io.StringIO(raw)))
     if not rows or len(rows[0]) < 2 or rows[0][1] != sid:
         raise ValueError(f"unexpected FRED CSV header: {rows[:1]}")
@@ -266,6 +296,254 @@ def finalize(prev, out):
     return out, True
 
 
+
+# ---- Free official fallbacks when FRED refuses a series (19 Dec 2026) -------------------------------------------------------------
+# Each fallback returns [[YYYY-MM-DD, value], ...] ascending in the SAME units and decimals as the FRED series. It is merged onto the
+# previous copy of the series (history kept, fallback values for its own dates, newer days appended) and only used when it agrees with the
+# stored FRED values on the dates both have (>= 1 shared day in the last 45 calendar days, every shared day within tolerance).
+#   DEXUSEU / DEXJPUS / DEXCHUS  Fed H.10 historical rates pages (same pages as h10_fx)
+#   DTWEXBGS                     Fed H.10 nominal broad dollar index, daily  https://www.federalreserve.gov/releases/h10/summary/jrxwtfb_nb.htm
+#   DGS10 / DGS2 / T10Y2Y        US Treasury daily par yield curve CSV (T10Y2Y = 10 Yr - 2 Yr)
+#   DFII10                       US Treasury daily par real yield curve CSV (10 YR)
+#   SP500                        CNBC .SPX daily bars (closed sessions only)
+#   RRPONTSYD                    NY Fed reverse repo operations API (sum of totalAmtAccepted per day, billions)
+#   WALCL / WTREGEN / WDTGAL     Fed H.4.1 current release (Wednesday level of total assets / TGA, week average of TGA)
+#   M2SL                         Fed H.6 current release, Table 1, M2 seasonally adjusted
+MAX_FALLBACK_GAP_DAYS = 40  # monthly M2 can be ~31 days apart; anything larger means a hole, so keep the stored copy
+FALLBACK_TOL = {  # absolute tolerance on shared days, in the series' units
+    "DEXUSEU": 0.00005, "DEXJPUS": 0.005, "DEXCHUS": 0.00005, "DTWEXBGS": 0.00005,
+    "DGS10": 0.0001, "DGS2": 0.0001, "DFII10": 0.0001, "T10Y2Y": 0.0001,
+    "SP500": 0.006, "RRPONTSYD": 0.0006, "WALCL": 0.5, "WTREGEN": 0.5, "WDTGAL": 0.5, "M2SL": 0.05,
+}
+BROAD_URL = "https://www.federalreserve.gov/releases/h10/summary/jrxwtfb_nb.htm"
+TSY_CSV = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
+           "{y}/all?type={t}&field_tdr_date_value={y}&page&_format=csv")
+CNBC_SPX = "https://ts-api.cnbc.com/harmony/app/charts/1Y.json?symbol=.SPX"
+NYFED_RRP = "https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json"
+H41_URL = "https://www.federalreserve.gov/releases/h41/current/default.htm"
+H6_URL = "https://www.federalreserve.gov/releases/h6/current/default.htm"
+FALLBACK_NAME = {
+    "DEXUSEU": "Fed H.10", "DEXJPUS": "Fed H.10", "DEXCHUS": "Fed H.10", "DTWEXBGS": "Fed H.10 broad dollar index",
+    "DGS10": "US Treasury daily par yield curve", "DGS2": "US Treasury daily par yield curve",
+    "T10Y2Y": "US Treasury daily par yield curve (10Y minus 2Y)", "DFII10": "US Treasury daily par real yield curve",
+    "SP500": "CNBC .SPX daily closes", "RRPONTSYD": "NY Fed reverse repo operations",
+    "WALCL": "Fed H.4.1", "WTREGEN": "Fed H.4.1", "WDTGAL": "Fed H.4.1", "M2SL": "Fed H.6",
+}
+
+
+def _ascending(pts, sid, min_rows=1):
+    pts = sorted([d, float(v)] for d, v in pts)
+    out = []
+    for p in pts:  # last value wins on a duplicate date
+        if out and out[-1][0] == p[0]:
+            out[-1] = p
+        else:
+            out.append(p)
+    if len(out) < min_rows:
+        raise ValueError(f"{sid} fallback parsed to {len(out)} rows")
+    return out
+
+
+def fb_h10_fx(sid, fetch=None):
+    fetch = fetch or get
+    code, word = H10_PAGES[sid]
+    return parse_h10_hist(fetch(H10_BASE.format(code)).decode("utf-8", "replace"), word)
+
+
+def fb_broad(sid="DTWEXBGS", fetch=None):
+    fetch = fetch or get
+    html = fetch(BROAD_URL).decode("utf-8", "replace")
+    if "Broad Dollar Index" not in html:
+        raise ValueError("H.10 broad dollar index page not recognised")
+    pts = [[dt.datetime.strptime(d.title(), "%d-%b-%y").strftime("%Y-%m-%d"), float(v)] for d, v in _H10_ROW.findall(html) if v != "ND"]
+    return _ascending(pts, sid, 1000)
+
+
+def _tsy_year(kind, year, fetch):
+    raw = fetch(TSY_CSV.format(y=year, t=kind)).decode("utf-8-sig", "replace")
+    rows = list(csv.DictReader(io.StringIO(raw)))
+    if not rows or "Date" not in rows[0]:
+        raise ValueError(f"Treasury {kind} {year}: unexpected CSV header")
+    return rows
+
+
+def fb_treasury(sid, fetch=None):
+    fetch = fetch or get
+    kind = "daily_treasury_real_yield_curve" if sid == "DFII10" else "daily_treasury_yield_curve"
+    rows = []
+    for y in (TODAY.year - 1, TODAY.year):  # two years so the overlap with the stored series survives early January
+        try:
+            rows += _tsy_year(kind, y, fetch)
+        except Exception:
+            if y == TODAY.year:
+                raise
+    cols = {"DGS10": ("10 Yr",), "DGS2": ("2 Yr",), "DFII10": ("10 YR", "10 Yr"), "T10Y2Y": ("10 Yr", "2 Yr")}[sid]
+    pts = []
+    for r in rows:
+        try:
+            vals = [r.get(c) for c in cols]
+            if any(v is None for v in vals):
+                vals = [next((r[k] for k in r if k and k.strip().upper() == c.upper()), None) for c in cols]
+            if any(v in (None, "", "N/A") for v in vals):
+                continue
+            d = dt.datetime.strptime(r["Date"].strip(), "%m/%d/%Y").strftime("%Y-%m-%d")
+            v = round(float(vals[0]) - float(vals[1]), 2) if sid == "T10Y2Y" else float(vals[0])
+            pts.append([d, v])
+        except (KeyError, ValueError):
+            continue
+    return _ascending(pts, sid, 20)
+
+
+def _us_session_closed(day, now=None):
+    """True once the NYSE regular session of 'day' (YYYY-MM-DD) is over (16:00 America/New_York + 30 min), judged in UTC."""
+    now = now or NOW
+    d = dt.date.fromisoformat(day)
+    # US daylight time: second Sunday of March to first Sunday of November
+    def nth_sunday(y, m, n):
+        x = dt.date(y, m, 1); x += dt.timedelta(days=(6 - x.weekday()) % 7); return x + dt.timedelta(weeks=n - 1)
+    dst = nth_sunday(d.year, 3, 2) <= d < nth_sunday(d.year, 11, 1)
+    close = dt.datetime(d.year, d.month, d.day, 16, 30, tzinfo=dt.timezone.utc) + dt.timedelta(hours=4 if dst else 5)
+    return now >= close
+
+
+def fb_cnbc_spx(sid="SP500", fetch=None):
+    fetch = fetch or get
+    j = json.loads(fetch(CNBC_SPX))
+    bars = (j.get("barData") or {}).get("priceBars") or []
+    pts = []
+    for b in bars:
+        t = str(b.get("tradeTime") or "")
+        c = b.get("close")
+        if len(t) < 8 or c in (None, ""):
+            continue
+        d = f"{t[:4]}-{t[4:6]}-{t[6:8]}"
+        if not _us_session_closed(d):
+            continue  # today's bar is still moving: not a close
+        pts.append([d, round(float(c), 2)])
+    return _ascending(pts, sid, 20)
+
+
+def fb_nyfed_rrp(sid="RRPONTSYD", fetch=None):
+    fetch = fetch or get
+    ops = (json.loads(fetch(NYFED_RRP)).get("repo") or {}).get("operations") or []
+    tot = {}
+    for o in ops:
+        if o.get("operationType") != "Reverse Repo" or o.get("operationDate") is None or o.get("totalAmtAccepted") is None:
+            continue
+        tot[o["operationDate"]] = tot.get(o["operationDate"], 0.0) + float(o["totalAmtAccepted"]) / 1e9
+    return _ascending([[d, round(v, 3)] for d, v in tot.items()], sid, 20)
+
+
+def _tables(html):
+    out = []
+    for tb in re.findall(r"<table.*?</table>", html, re.S):
+        rows = []
+        for tr in re.findall(r"<tr.*?</tr>", tb, re.S):
+            rows.append([re.sub(r"\s+", " ", _unescape(re.sub(r"<[^>]+>", " ", c))).strip() for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", tr, re.S)])
+        out.append(rows)
+    return out
+
+
+def _unescape(s):
+    import html as _h
+    return _h.unescape(s).replace("\xa0", " ")
+
+
+def _num(s):
+    return float(s.replace(",", "").strip())
+
+
+def parse_h41(html):
+    """Fed H.4.1 current release -> {sid: [[wednesday, value]]} for WALCL, WTREGEN (week average) and WDTGAL (Wednesday level), millions of USD."""
+    tables = _tables(html)
+    res = {}
+    for rows in tables:
+        head = " ".join(" ".join(r) for r in rows[:3])
+        m = re.search(r"Wednesday ([A-Z][a-z]{2})\.? (\d{1,2}), (\d{4})", head)
+        if not m:
+            continue
+        wed = dt.datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3)}", "%b %d %Y").strftime("%Y-%m-%d")
+        if "Averages of daily figures" in head:
+            for r in rows:
+                if r and r[0].startswith("U.S. Treasury, General Account") and len(r) >= 5:
+                    res["WTREGEN"] = [[wed, _num(r[1])]]
+                    res["WDTGAL"] = [[wed, _num(r[-1])]]
+        if "Eliminations from consolidation" in head:
+            for r in rows:
+                if r and r[0] == "Total assets":
+                    nums = [c for c in r[1:] if re.fullmatch(r"[\d,]+", c.strip())]
+                    if nums:
+                        res["WALCL"] = [[wed, _num(nums[0])]]
+    if not res:
+        raise ValueError("H.4.1 current release: no Wednesday table found")
+    return res
+
+
+def parse_h6(html):
+    """Fed H.6 current release, Table 1 -> [[YYYY-MM-01, M2 seasonally adjusted, billions of USD], ...]."""
+    months = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+    for rows in _tables(html):
+        head = " ".join(" ".join(r) for r in rows[:3])
+        if not (rows and rows[0] and rows[0][0] == "Date" and "Seasonally adjusted" in head and "M2" in head):
+            continue
+        pts = []
+        for r in rows:
+            m = re.fullmatch(r"([A-Za-z]{3,9})\.?\s+(\d{4})", r[0]) if r else None
+            if m and m.group(1)[:3].lower() in months and len(r) > 2:
+                try:
+                    pts.append([f"{m.group(2)}-{months[m.group(1)[:3].lower()]:02d}-01", _num(r[2])])
+                except ValueError:
+                    continue
+        return _ascending(pts, "M2SL", 6)
+    raise ValueError("H.6 current release: Table 1 not found")
+
+
+def fallback(sid, fetch=None):
+    fetch = fetch or get
+    if sid in H10_PAGES:
+        return fb_h10_fx(sid, fetch)
+    if sid == "DTWEXBGS":
+        return fb_broad(sid, fetch)
+    if sid in ("DGS10", "DGS2", "DFII10", "T10Y2Y"):
+        return fb_treasury(sid, fetch)
+    if sid == "SP500":
+        return fb_cnbc_spx(sid, fetch)
+    if sid == "RRPONTSYD":
+        return fb_nyfed_rrp(sid, fetch)
+    if sid in ("WALCL", "WTREGEN", "WDTGAL"):
+        r = parse_h41(fetch(H41_URL).decode("utf-8", "replace"))
+        if sid not in r:
+            raise ValueError(f"H.4.1 current release: {sid} row not found")
+        return r[sid]
+    if sid == "M2SL":
+        return parse_h6(fetch(H6_URL).decode("utf-8", "replace"))
+    raise ValueError(f"no fallback for {sid}")
+
+
+def merge_fallback(sid, prev_pts, fb_pts):
+    """Previous stored points + fallback. Needs >= 1 shared day within the last 45 days, and every shared day within tolerance.
+    Agreement is checked on the shared days of the last 45 days only: the NY Fed RRP history differs from FRED on about 30 older days
+    (small extra operations), while its recent days match exactly. Stored history is never rewritten: only fallback days AFTER the stored
+    last date are appended, and only if they follow it within MAX_FALLBACK_GAP_DAYS."""
+    if not prev_pts:
+        return [list(p) for p in fb_pts], {"fallback_days": len(fb_pts)}
+    pd, fd = dict(prev_pts), dict(fb_pts)
+    last_prev = prev_pts[-1][0]
+    ref = max(last_prev, fb_pts[-1][0])
+    shared = sorted(set(pd) & set(fd))
+    recent = [d for d in shared if (dt.date.fromisoformat(ref) - dt.date.fromisoformat(d)).days <= 45]
+    if not recent:
+        raise ValueError(f"{sid} fallback has no shared day with the stored series in the last 45 days")
+    tol = FALLBACK_TOL.get(sid, 0.0)
+    bad = [(d, pd[d], fd[d]) for d in recent if abs(pd[d] - fd[d]) > tol]
+    if bad:
+        raise ValueError(f"{sid} fallback disagrees with stored FRED values on {len(bad)} recent day(s), e.g. {bad[-3:]}")
+    new = [[d, fd[d]] for d in sorted(fd) if d > last_prev]
+    if new and (dt.date.fromisoformat(new[0][0]) - dt.date.fromisoformat(last_prev)).days > MAX_FALLBACK_GAP_DAYS:
+        raise ValueError(f"{sid} fallback starts at {new[0][0]}, too far after the stored last date {last_prev}")
+    return [[d, v] for d, v in prev_pts] + new, {"shared_days": len(recent), "new_days": len(new)}
+
+
 def main():
     prev = {}
     if os.path.exists(OUT):
@@ -303,7 +581,20 @@ def main():
             # full history for every FRED series (daily ones too), so rarity scans see the real record
             put(sid, title, units, freq, src, pts, "", meta)
         except Exception as e:
-            keep_prev(sid, e)
+            # 19 Dec: FRED refused / failed -> official free fallback, merged onto the stored copy; previous copy kept only if that fails too
+            try:
+                fb = fallback(sid)
+                prev_pts = (pser.get(sid) or {}).get("points") or []
+                pts, info = merge_fallback(sid, prev_pts, fb)
+                meta, src = {"latest_source": "fallback", "fallback": dict(info, name=FALLBACK_NAME[sid], fred_error=str(e)[:160])}, \
+                    f"{FALLBACK_NAME[sid]} (FRED {sid} unavailable: {str(e)[:60]})"
+                if sid in H10_PAGES:
+                    meta.update(latest_source="h10", value_sources={"h10": {"through": pts[-1][0]}})
+                full[sid] = pts
+                put(sid, title, units, freq, src, pts, "", meta)
+                print(f"{sid}: FRED failed ({e}); fallback {FALLBACK_NAME[sid]} used, last {pts[-1][0]}, {info}", file=sys.stderr)
+            except Exception as e2:
+                keep_prev(sid, f"{e}; fallback failed: {e2}")
 
     extra = [
         ("EA_M2_ECB", "Euro area M2 (ECB)", "Millions of EUR, SA, end of month", "Monthly",
