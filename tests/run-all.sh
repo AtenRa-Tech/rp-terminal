@@ -38,4 +38,6 @@ echo "== tetfstale"; out=$(timeout 1200 node -r ./freeze/preload.js tetfstale.js
 if [ $rc -ne 0 ] || echo "$out" | grep -qE '^FAIL |FAILS: [1-9]'; then echo "!! tetfstale failed (rc=$rc)"; bad=1; fi
 # 17 Dec: AHR999 chart (job math: 1-day shift, geometric 200-day cost; card, ranges, missing-file pending state)
 echo "== tahr999 (js)"; node tahr999.js || { echo "!! tahr999 failed"; bad=1; }
+# 17 Dec: 8-item "Card 8K" exports (watchlist, global market, most searched, macro tiles, macro forces, Today, macro calendar, news headlines)
+echo "== texport (js)"; node texport.js || { echo "!! texport failed"; bad=1; }
 exit $bad
