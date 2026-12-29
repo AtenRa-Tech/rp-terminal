@@ -2606,5 +2606,138 @@ function drawAHR999(){const cv=$('#ahrCv');if(!cv||!$('#s-chart').classList.cont
   const src=AHR999.src&&AHR999.src!=='live'?' · '+AHR999.src:'';
   $('#ahrAsOf').textContent=`As of ${dU(lastAll[0])} daily close (UTC) · USD · 200-day cost: geometric mean${src}`;
   AHR999.drawn={range:AHR999.rng,points:n,first:new Date(R[0][0]).toISOString().slice(0,10),last:new Date(R.at(-1)[0]).toISOString().slice(0,10),bands:AHR_BANDS.slice()}}
+// ---------- 8-item "Card 8K" exports (17 Dec, RP: every visual has an export option)
+// Watchlist, Global market, Most searched, Macro liquidity and rates, Macro forces, Today tab, Upcoming macro calendar, News headlines.
+// Each draws on the shared card template (cardBase: RP Terminal header, @RPTIME, footer with source + as of) through exportPNG.
+const XALL={wl:{name:'watchlist'},glob:{name:'global-market'},trend:{name:'most-searched'},mac:{name:'macro-liquidity-rates'},forces:{name:'macro-forces'},today:{name:'today'},cal:{name:'macro-calendar'},news:{name:'news-headlines'}};
+// drawn text rules: no em/en dashes, no hashtags, no emoji/pictographs, no buy/sell wording
+const XBS=/\b(buy|buys|buying|buyer|buyers|bought|sell|sells|selling|seller|sellers|sold)\b/i;
+function xClean(s){return String(s??'').replace(/[\u2012-\u2015\u2E3A\u2E3B]/g,'-').replace(/#/g,'')
+  .replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3]/gu,'').replace(/[\u2713\u2714\u2717\u2718\u2715\u26A0\u2139]/g,'').replace(/\s+/g,' ').trim()}
+const xBS=s=>XBS.test(String(s??''));
+function xStamp(src,t){const tt=t&&isFinite(+t)?+t:Date.now();return 'Data: '+(xClean(src)||'source unavailable')+' · as of '+hmU2(tt)+' · USD'}
+function xLines(root,skip){if(!root)return[];const out=[];const walk=n=>{for(const c of n.childNodes){if(c.nodeType===3){const t=c.textContent.trim();if(t)out.push(t)}else if(c.nodeType===1){if(skip&&c.matches(skip))continue;if(/^(SCRIPT|STYLE|BUTTON|INPUT|SELECT)$/.test(c.tagName))continue;const blk=/^(DIV|P|LI|H3|H4|SMALL|TR|SECTION)$/.test(c.tagName)||getComputedStyle(c).display==='block';if(blk&&out.length&&out.at(-1)!=='\n')out.push('\n');walk(c);if(blk&&out.length&&out.at(-1)!=='\n')out.push('\n')}}};
+  walk(root);return out.join(' ').split('\n').map(xClean).filter(Boolean)}
+function xMkTime(){const ts=S.watch.map(w=>Date.parse(D.mk[w.id]?.last_updated||'')).filter(isFinite);return ts.length?Math.max(...ts):(D.cachedAt||D.liveAt||Date.now())}
+// Watchlist export: prices, 24h/7d changes and 7-day sparklines only. Holdings, quantities, average prices, portfolio value and P&L are never read here.
+function xWl(){const rows=S.watch.map(w=>{const c=D.mk[w.id]||{};return{a:w.sym.toUpperCase(),b:c.name||w.id,c:money(c.current_price),d:pct(c.price_change_percentage_24h_in_currency)+' 24h · 7d '+pct(c.price_change_percentage_7d_in_currency,1),tone:cls(c.price_change_percentage_24h_in_currency),spark:c.sparkline_in_7d?.price||null}});
+  return{title:'Watchlist',sub:'Prices and 7-day sparklines',stamp:xStamp(D.srcMk||'prices unavailable',xMkTime()),blocks:[rows.length?{rows,wl:true}:{lines:[['Watchlist is empty','mu']]}]}}
+function xGlob(){const g=D.glob,f=D.fng?.at(-1);
+  if(!g)return{title:'Global market',stamp:xStamp('CoinPaprika unavailable',Date.now()),blocks:[{lines:[['Global market data unavailable','mu']]}]};
+  const tiles=[['Total market cap',big(g.total_market_cap[S.cur]),g.market_cap_change_percentage_24h_usd!=null?pct(g.market_cap_change_percentage_24h_usd)+' 24h':'',cls(g.market_cap_change_percentage_24h_usd)],
+   ['24h volume',big(g.total_volume[S.cur]),''],['BTC dominance',g.market_cap_percentage?.btc!=null?g.market_cap_percentage.btc.toFixed(1)+'%':'-',''],
+   ['Fear & Greed',f?String(f.v):'-',f?xClean(fngLbl(f)):''],'','',''].slice(0,4);
+  return{title:'Global market',stamp:xStamp(g._src||'unknown source',g._asof||g._at),blocks:[{tiles,cols:2,big:true}]}}
+function xTrend(){const rows=(D.trend||[]).filter(t=>!xBS(t.name)).map((t,i)=>({a:String(i+1),b:t.symbol,d:(t.name||'')+' · rank '+(t.market_cap_rank??'-'),c:pct(t.data?.price_change_percentage_24h?.usd,1),tone:cls(t.data?.price_change_percentage_24h?.usd),sub24:'24h'}));
+  return{title:'Most searched on CoinGecko',sub:'24h change',stamp:xStamp('CoinGecko trending',D.trendAt),blocks:[rows.length?{rows}:{lines:[['CoinGecko trending unavailable','mu']]}]}}
+function xMac(){const M=MAC.M,tiles=[...document.querySelectorAll('#macTiles .stat')].map(s=>{const kEl=s.querySelector('.k');const stale=!!kEl?.querySelector('.bias');
+   const k=xClean([...(kEl?.childNodes||[])].filter(n=>n.nodeType===3).map(n=>n.textContent).join(''));const v=xClean(s.querySelector('.v')?.textContent);const ds=[...s.children].filter(c=>!c.classList.contains('k')&&!c.classList.contains('v'));
+   return[k+(stale?' (stale)':''),v,xClean(ds[0]?.textContent),'',xClean(ds[1]?.textContent)]}).filter(t=>t[0]&&!xBS(t.join(' ')));
+  const upd=M?Date.parse(M.updated):NaN;
+  return{title:'Macro · liquidity and rates',stamp:xStamp('FRED, ECB, BOJ, PBoC via data/macro.json',upd),blocks:[tiles.length?{tiles,cols:4}:{lines:[['Macro data unavailable','mu']]}]}}
+function xForces(){let R=null;try{R=MAC.M?forceCalc():null}catch(e){}
+  const lines=[];if(R?.ok?.length){const top=R.ok[0];lines.push(['Biggest right now: '+top.name+' ('+top.dir.toLowerCase()+', '+top.size.toFixed(1)+'x a typical move)','b']);
+   R.ok.forEach((f,i)=>{lines.push([(i+1)+'. '+f.name+' · '+f.dir+' · '+f.size.toFixed(1)+'x','b',f.dir==='Helping'?'up':f.dir==='Hurting'?'dn':'']);lines.push([f.txt,''])});
+   if(R.na.length)lines.push(['No data: '+R.na.map(f=>f.name).join(', '),'mu'])}
+  else lines.push(['Macro forces unavailable','mu']);
+  const srcs=R?[...new Set(R.ok.map(f=>f.src).filter(Boolean))]:[];
+  const upd=MAC.M?Date.parse(MAC.M.updated):NaN;
+  return{title:'Macro forces',sub:'What macro force is helping or hurting crypto right now?',stamp:xStamp((srcs.length?srcs.join(', '):'macro data')+', data/macro.json',upd),blocks:[{lines:lines.filter(l=>!xBS(l[0]))}],fill:true}}
+function xToday(){const B={},cards=[...document.querySelectorAll('#todayBox > .card')];
+  const pick=re=>cards.find(c=>re.test(c.querySelector('h3')?.textContent||''));
+  const ms=pick(/^Market state/);if(ms){const lines=[];ms.querySelectorAll('.ms').forEach(m=>{const k=xClean(m.querySelector('.msh b')?.textContent),st=xClean(m.querySelector('.msh .bias')?.textContent);lines.push([k+': '+st,'b']);const w=xClean(m.querySelector('.msw')?.textContent);if(w)lines.push([w,''])});
+   B.ms={h:'Market state · '+xClean(ms.querySelector('h3 .mu')?.textContent),lines}}
+  const al=pick(/^Altseason/);if(al){const st=xClean(al.querySelector('h3 .bias')?.textContent);const tiles=[...al.querySelectorAll('.stat')].map(s=>[xClean(s.querySelector('.k')?.textContent),xClean(s.querySelector('.v')?.textContent),xClean([...s.children].at(-1)?.textContent),'','']);
+   const msw=xClean(al.querySelector('.msw')?.textContent).replace(/\.? ?Tap for the full view\.?/,'');B.alt={h:'Altseason'+(st?' · '+st:''),tiles:tiles.length?tiles:undefined,cols:3,lines:msw?[[msw,'']]:xLines(al,'.btn,h3').map(t=>[t,''])}}
+  const cw=pick(/^Charts worth checking/);if(cw){const lines=[];cw.querySelectorAll('.rec').forEach(r=>{lines.push([xClean(r.querySelector('.rk')?.textContent)+'. '+xClean(r.querySelector('.rt')?.textContent)+' · score '+xClean(r.querySelector('[data-sb]')?.textContent).replace(/[^\d]/g,'')+(r.querySelector('.msh .bias')?' · POST NOW':''),'b']);const w=xClean(r.querySelector('.msw')?.textContent);if(w)lines.push([w,''])});
+   if(!lines.length)lines.push(['Scanning signal history','mu']);const pc=xClean(cw.querySelector('#postCnt')?.textContent);if(pc)lines.push([pc,'mu']);B.cw={h:'Charts worth checking today',lines}}
+  const sc=pick(/^Signal clusters/);if(sc){const lines=[];const cl=[...sc.querySelectorAll('.cl')];cl.forEach(c=>{lines.push([xClean(c.querySelector('.msh b')?.textContent)+' · '+xClean(c.querySelector('.msh .bias')?.textContent),'b']);
+    c.querySelectorAll('.cin').forEach(x=>{const ch=[...x.children],mk=ch[0]?.classList;const tag=mk?.contains('up')?'met: ':mk?.contains('dn')?'not met: ':'n/a: ';lines.push(['  '+tag+xClean(ch[1]?.textContent)+' · '+xClean(ch.at(-1)?.textContent),''])})});
+   if(!cl.length)lines.push(['Waiting for data','mu']);B.sc={h:'Signal clusters',lines}}
+  const nw=pick(/^Important news/);if(nw){const lines=[];nw.querySelectorAll('.rec').forEach(r=>{const t=xClean(r.querySelector('a')?.textContent);const m=xClean(r.querySelector('.msh')?.textContent).replace(/\s*\d+\s*$/,'').replace(/POST NOW/,'').trim();if(t&&!xBS(t))lines.push([t,'b'],[m,'mu'])});
+   if(!lines.length)lines.push(['No headlines to show','mu']);B.nw={h:'Important news',lines}}
+  const ne=pick(/^Next event/);if(ne){B.ne={h:'Next event',lines:xLines(ne,'h3,.btn,.msw:last-child').filter(t=>!/^fallback in use|^sources:|data confidence/.test(t)).map(t=>[t,''])}}
+  const cols=[['ms','alt','ne'],['cw','nw'],['sc']].map(ks=>ks.map(k=>B[k]).filter(Boolean));
+  cols.forEach(col=>col.forEach(b=>{b.lines=(b.lines||[]).filter(l=>!xBS(l[0]))}));
+  return{title:'Today',sub:'Market state, Altseason, charts worth checking, signal clusters, important news, next event',stamp:xStamp('RP Terminal data (market prices, FRED, OKX, Farside, news feeds)',Date.now()),cols:cols.filter(c=>c.length)}}
+function xCal(){const C=NX.cal;if(!C)return{title:'Upcoming · macro calendar',stamp:xStamp('federalreserve.gov, bls.gov',Date.now()),blocks:[{lines:[['Calendar unavailable','mu']]}]};
+  const now=Date.now(),all=C.items.filter(x=>Date.parse(x.date_utc)>now-3600e3),up=all.slice(0,8);
+  const rows=up.map(x=>{const t=Date.parse(x.date_utc);return{a:(KIND[x.type]||['Macro'])[0],b:x.title,d:evU(t)+' · '+(x.verification==='verified'?'verified':x.verification==='date_verified_time_assumed'?'tentative, time assumed':x.verification),c:cdown(t)}});
+  const lines=[],rest=all.slice(8);if(rest.length)lines.push(['Later: '+calSummary(rest,now),'mu']);(C.unpublished||[]).forEach(u=>lines.push([(KNAME[u.type]||u.type)+' · '+u.period+': not published yet','mu']));
+  const vt=Date.parse(C.valid_through+'T23:59:59Z');if(vt-now<30*DAY)lines.push(['Calendar only valid through '+dU(vt),'dn']);
+  lines.push(['Sources: federalreserve.gov, bls.gov. Valid through '+dU(vt)+' · file updated '+dtU(Date.parse(C.updated)),'mu']);
+  return{title:'Upcoming · macro calendar',sub:'All times UTC',stamp:xStamp('federalreserve.gov, bls.gov (data/calendar.json)',Date.parse(C.updated)),blocks:[rows.length?{rows,cal:true}:{lines:[['No upcoming events in the file','mu']]},{lines:lines.filter(l=>!xBS(l[0]))}],fill:true}}
+function xNews(){const kw={All:null,...Object.fromEntries(S.watch.map(w=>[w.sym.toUpperCase(),[w.sym.toLowerCase(),(D.mk[w.id]?.name||w.id).toLowerCase()]]))};
+  const L=(D.news||[]).filter(n=>!kw[NF]||kw[NF].some(k=>new RegExp('\\b'+k+'\\b','i').test(n.title+' '+n.desc)));
+  let NCL2=[];try{NCL2=newsClusters()}catch(e){}
+  const rows=[],skipped=[];L.forEach(n=>{const t=xClean(n.title);if(xBS(t)||xBS(n.desc)){skipped.push(t);return}const c=NCL2.find(c=>c.items.includes(n));
+   rows.push({b:t,d:n.src+' · '+dtU(n.t)+(c&&c.items.length>1?' · '+c.items.length+' outlets':'')})});
+  const shown=rows.slice(0,10);
+  const srcs=[...new Set(L.map(n=>n.src).filter(Boolean))];
+  const newest=Math.max(0,...L.map(n=>+n.t||0))||Date.now();
+  const blocks=[shown.length?{rows:shown,news:true}:{lines:[['No headlines for this filter','mu']]}];
+  const note=[];if(rows.length>shown.length)note.push('Showing the latest '+shown.length+' of '+rows.length+' headlines');if(skipped.length)note.push(skipped.length+' headline'+(skipped.length>1?'s':'')+' left out');
+  if(note.length)blocks.push({lines:[[note.join(' · '),'mu']]});
+  return{title:'News headlines'+(NF&&NF!=='All'?' · '+NF:''),stamp:xStamp(srcs.length?srcs.join(', '):'news feeds',newest),blocks,fill:true}}
+const XBUILD={wl:xWl,glob:xGlob,trend:xTrend,mac:xMac,forces:xForces,today:xToday,cal:xCal,news:xNews};
+function xTone(t){return t==='up'?(TH.up||'#3c6'):t==='dn'?(TH.dn||'#e55'):null}
+function xWrap(ctx,t,maxW,maxL){const words=String(t).split(' '),L=[];let ln='';for(const w of words){const test=ln?ln+' '+w:w;if(ctx.measureText(test).width>maxW&&ln){L.push(ln);ln=w;if(L.length>=maxL)return L}else ln=test}if(ln)L.push(ln);return L}
+function xSpark(ctx,arr,x,y,w,h,u){if(!arr||arr.length<2)return;const mn=Math.min(...arr),mx=Math.max(...arr),up=arr.at(-1)>=arr[0];ctx.strokeStyle=up?(TH.up||'#3c6'):(TH.dn||'#e55');ctx.lineWidth=5*u;ctx.lineJoin='round';ctx.beginPath();
+  arr.forEach((v,i)=>{const px=x+i/(arr.length-1)*w,py=y+h-4*u-(v-mn)/(mx-mn||1)*(h-8*u);i?ctx.lineTo(px,py):ctx.moveTo(px,py)});ctx.stroke()}
+// blocks: {h},{tiles,cols,big},{rows,wl|news|cal},{lines:[[text,style,tone]]}. s = scale. Returns height used; stops at bottom.
+function xBlocks(ctx,blocks,x,y,w,u,s,draw,bottom,gap){let yy=y;const y0=y;gap=gap||1;
+  const fs=(n,wt)=>{ctx.font=F(n*u*s,wt||500)};
+  for(const b of blocks){if(yy>bottom)break;
+   if(b.h){fs(34,700);ctx.fillStyle=TH.ac;ctx.textAlign='left';ctx.textBaseline='alphabetic';if(draw)ctx.fillText(xClean(b.h),x,yy+36*u*s);yy+=58*u*s}
+   if(b.tiles){const cols=b.cols||4,tw=w/cols,nr=Math.ceil(b.tiles.length/cols),big=b.big,th=(big?420:200)*u*s;
+    b.tiles.forEach((t,i)=>{const cx=x+(i%cols)*tw,cy=yy+Math.floor(i/cols)*th;if(!draw)return;ctx.textAlign='left';ctx.textBaseline='alphabetic';
+     fs(big?40:24,600);ctx.fillStyle=TH.mu;ctx.fillText(xClean(t[0]).toUpperCase(),cx,cy+(big?50:30)*u*s);
+     fs(big?130:58,700);ctx.fillStyle=TH.tx;ctx.fillText(xClean(t[1]),cx,cy+(big?210:100)*u*s);
+     fs(big?40:24,500);if(t[2]){ctx.fillStyle=xTone(t[3])||TH.tx2||TH.tx;const L=xWrap(ctx,xClean(t[2]),tw-30*u*s,2);L.forEach((ln,j)=>ctx.fillText(ln,cx,cy+((big?290:140)+j*(big?50:0))*u*s))}
+     if(t[4]){fs(20,500);ctx.fillStyle=TH.mu;ctx.fillText(xClean(t[4]),cx,cy+172*u*s)}});
+    yy+=nr*th+10*u*s}
+   if(b.rows){b.rows.forEach(r=>{if(yy>bottom)return;let rh;
+     if(b.news){fs(40,600);const L=xWrap(ctx,xClean(r.b),w,2);rh=(46+L.length*50+50)*u*s*gap;
+      if(draw){ctx.textBaseline='alphabetic';ctx.textAlign='left';fs(40,600);ctx.fillStyle=TH.tx;L.forEach((ln,i)=>ctx.fillText(ln,x,yy+(46+i*50)*u*s));fs(27,500);ctx.fillStyle=TH.mu;ctx.fillText(xClean(r.d),x,yy+(46+L.length*50+8)*u*s)}}
+     else{rh=160*u*s*gap;const hasSpark=r.spark!==undefined;const lx0=r.a?(b.cal?150*u*s:110*u*s):0;
+      if(draw){ctx.textBaseline='alphabetic';ctx.textAlign='left';const lx=x+lx0;const mid=yy+(rh-14*u*s)/2;
+       if(r.a){fs(b.cal?28:32,700);ctx.fillStyle=TH.ac;ctx.fillText(xClean(r.a),x,mid-6*u*s)}
+       fs(b.cal?38:46,700);ctx.fillStyle=TH.tx;const bl=xWrap(ctx,xClean(r.b),w*(hasSpark?0.5:0.66)-lx0,2);bl.forEach((ln,i)=>ctx.fillText(ln,lx,mid-8*u*s+i*48*u*s));
+       fs(28,500);ctx.fillStyle=TH.mu;if(r.d&&!hasSpark)ctx.fillText(xClean(r.d),lx,mid+40*u*s);
+       if(hasSpark)xSpark(ctx,r.spark,x+w*0.55,yy+18*u*s,w*0.18,rh-50*u*s,u);
+       ctx.textAlign='right';if(r.c){fs(50,700);ctx.fillStyle=(!hasSpark&&!b.cal&&xTone(r.tone))||TH.tx;ctx.fillText(xClean(r.c),x+w,mid-6*u*s);
+        if(hasSpark&&r.d){fs(28,600);ctx.fillStyle=xTone(r.tone)||TH.mu;ctx.fillText(xClean(r.d),x+w,mid+40*u*s)}
+        else if(r.sub24){fs(24,500);ctx.fillStyle=TH.mu;ctx.fillText(r.sub24,x+w,mid+36*u*s)}}
+       ctx.textAlign='left'}}
+     if(draw){ctx.strokeStyle=hexA((TH.mu||'#888').slice(0,7),.25);ctx.lineWidth=2*u;ctx.beginPath();ctx.moveTo(x,yy+rh-8*u*s);ctx.lineTo(x+w,yy+rh-8*u*s);ctx.stroke()}
+     yy+=rh})}
+   if(b.lines){for(const l of b.lines){if(yy>bottom)break;const bg=l[1]==='b';fs(bg?34:29,bg?700:500);const ind=/^  /.test(l[0])?40*u*s:0;const L=xWrap(ctx,xClean(l[0]),w-ind,4);const lh=(bg?44:38)*u*s*gap;
+     if(draw){ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle=bg?(xTone(l[2])||TH.tx):l[1]==='mu'?TH.mu:l[1]==='dn'?(TH.dn||'#e55'):(TH.tx2||TH.tx);L.forEach((ln,i)=>ctx.fillText(ln,x+ind,yy+(i+0.8)*lh))}
+     yy+=L.length*lh+(bg?10:4)*u*s}
+    yy+=16*u*s}}
+  return yy-y0}
+function xFit(ctx,blocks,x,y,w,u,bottom,maxS){let s=maxS||1.3;for(let k=0;k<40;k++){if(xBlocks(ctx,blocks,x,y,w,u,s,false,Infinity)<=bottom-y)break;s*=0.93}return s}
+function drawXCard(ctx,W,H,key){const M=XBUILD[key]();
+  const {u,m}=cardBase(ctx,W,H,M.stamp);
+  ctx.textBaseline='alphabetic';ctx.textAlign='left';ctx.fillStyle=TH.tx;ctx.font=FT(56*u);ctx.fillText(xClean(M.title),m,m+140*u);
+  if(M.sub){const hw=ctx.measureText(xClean(M.title)).width;ctx.fillStyle=TH.mu;ctx.font=F(30*u,500);ctx.fillText(xClean(M.sub),m+hw+40*u,m+140*u)}
+  const top=m+200*u,bottom=H-m-70*u,w=W-2*m;
+  if(M.cols){const n=M.cols.length,gp=70*u,cw=(w-gp*(n-1))/n;let s=1.15;
+   for(let k=0;k<40;k++){if(Math.max(...M.cols.map(c=>xBlocks(ctx,c,m,top,cw,u,s,false,Infinity)))<=bottom-top)break;s*=0.93}
+   M.cols.forEach((c,i)=>{const cx=m+i*(cw+gp);xBlocks(ctx,c,cx,top,cw,u,s,true,bottom);if(i){ctx.strokeStyle=hexA((TH.mu||'#888').slice(0,7),.25);ctx.lineWidth=2*u;ctx.beginPath();ctx.moveTo(cx-gp/2,top);ctx.lineTo(cx-gp/2,bottom);ctx.stroke()}})}
+  else{const s=xFit(ctx,M.blocks,m,top,w,u,bottom,M.blocks.some(b=>b.tiles&&b.tiles.length>8)?1.3:1.6);
+   let gap=1;if(M.fill){const h=xBlocks(ctx,M.blocks,m,top,w,u,s,false,Infinity);if(h>0&&h<bottom-top){for(let g=1.6;g>1;g-=0.05){if(xBlocks(ctx,M.blocks,m,top,w,u,s,false,Infinity,g)<=bottom-top){gap=g;break}}}}
+   xBlocks(ctx,M.blocks,m,top,w,u,s,true,bottom,gap)}
+  return M}
+function xBtn(k){return '<button class="btn sm" data-xe="'+k+'" style="white-space:nowrap;flex:none" title="Export this card as an 8K PNG">Card 8K ⬇</button>'}
+function xMount(){try{
+  const put=(h3,k)=>{if(h3&&!h3.querySelector('[data-xe="'+k+'"]'))h3.insertAdjacentHTML('beforeend',xBtn(k))};
+  put($('#s-markets .card h3'),'glob');put($('#wlCard h3'),'wl');put($('#trend')?.closest('.card')?.querySelector('h3'),'trend');
+  put($('#s-macro .card h3'),'mac');put($('#forceCard h3'),'forces');put($('#nxCal .card h3'),'cal');
+  const tb=$('#todayBox');if(tb&&tb.querySelector('.card h3')&&!tb.querySelector('[data-xe="today"]')){const d=document.createElement('div');d.className='flex';d.style.cssText='justify-content:flex-end;margin:0 0 8px';d.innerHTML=xBtn('today');tb.insertBefore(d,tb.firstChild)}
+  const nf=$('#nf');if(nf&&!document.querySelector('[data-xe="news"]'))nf.insertAdjacentHTML('beforebegin','<div class="flex" style="justify-content:flex-end;margin:0 0 8px">'+xBtn('news')+'</div>');
+ }catch(e){}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-xe]');if(!b)return;e.stopPropagation();const k=b.dataset.xe;if(XALL[k])exportPNG((x,W,H)=>drawXCard(x,W,H,k),XALL[k].name)});
+setInterval(xMount,1500);document.addEventListener('click',()=>setTimeout(xMount,80));
 </script>
 </body></html>

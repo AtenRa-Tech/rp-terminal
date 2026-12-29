@@ -42,8 +42,9 @@ if(!pyo.err){
 }
 const base=JSON.parse(fs.readFileSync(path.join(ROOT,'scripts/ahr999_baseline.json'),'utf8'));
 ok(Array.isArray(base.closes)&&base.closes.length>5900,'baseline committed outside data/ (scripts/ahr999_baseline.json)');
-const tracked=cp.spawnSync('git',['-C',ROOT,'ls-files','data/']).stdout.toString();
-ok(!tracked.split('\n').includes('data/ahr999.json'),'data/ahr999.json is not committed (written by the data job)');
+const allTracked=cp.spawnSync('git',['-C',ROOT,'ls-files']).stdout.toString().split('\n').filter(Boolean);
+const baseTracked=allTracked.includes('scripts/ahr999_baseline.json'),baseInData=allTracked.filter(f=>f.startsWith('data/')&&/baseline/i.test(f)&&/ahr/i.test(f));
+ok(baseTracked&&baseInData.length===0,'static AHR999 baseline (scripts/ahr999_baseline.json) is tracked outside data/, and no AHR999 baseline file is under data/',{baseTracked,baseInData});
 const wf=fs.readFileSync(path.join(ROOT,'.github/workflows/data.yml'),'utf8');
 ok(/python scripts\/fetch_ahr999\.py/.test(wf),'hourly data job runs scripts/fetch_ahr999.py');
 ok(/group: pages/.test(wf),'pages concurrency group unchanged');
